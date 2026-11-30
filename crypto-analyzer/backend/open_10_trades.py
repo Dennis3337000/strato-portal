@@ -32,18 +32,7 @@ for sym, coin, lev in coins_to_open:
     try:
         avg_price = main.get_coin_current_price(sym)
         raw_qty = (margin_per_trade * lev) / avg_price
-        if sym in ["BTCUSDT"]:
-            target_qty = round(raw_qty, 4)
-        elif sym in ["ETHUSDT", "BNBUSDT", "SOLUSDT"]:
-            target_qty = round(raw_qty, 3)
-        elif sym in ["LINKUSDT", "AVAXUSDT"]:
-            target_qty = round(raw_qty, 2)
-        elif sym in ["SUIUSDT", "NEARUSDT", "ADAUSDT", "XRPUSDT"]:
-            target_qty = round(raw_qty, 1)
-        elif sym in ["DOGEUSDT", "PEPEUSDT"]:
-            target_qty = float(int(raw_qty))
-        else:
-            target_qty = round(raw_qty, 2)
+        target_qty = binance_trader.format_order_quantity(sym, raw_qty)
             
         order_res = binance_trader.create_order(sym, "BUY", "MARKET", quantity=target_qty)
         if not order_res.get("success"):
@@ -56,9 +45,10 @@ for sym, coin, lev in coins_to_open:
         if fills:
             avg_price = sum(float(f["price"]) * float(f["qty"]) for f in fills) / (executed_qty or 1.0)
             
-        actual_spent = avg_price * executed_qty
-        notional_val = actual_spent * lev
-        leveraged_qty = round(executed_qty * lev, 5)
+        notional_val = avg_price * executed_qty
+        margin_spent = notional_val / (lev if lev > 0 else 1)
+        actual_spent = margin_spent
+        leveraged_qty = executed_qty
         liq_price = round(avg_price * (1.0 - (0.88 / lev)), 4)
         
         analysis = main.get_trading_analysis(sym)

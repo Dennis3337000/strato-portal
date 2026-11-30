@@ -1044,9 +1044,19 @@ def execute_trade_order(payload: Dict[str, Any]) -> Dict[str, Any]:
             executed_qty = round(actual_spent / avg_price, 5)
 
         cfg = bot_engine.load_config()
-        leverage = int(cfg.get("default_leverage", 25))
-        notional_val = round(actual_spent * leverage, 2)
-        leveraged_qty = round(executed_qty * leverage, 5)
+        trading_mode = cfg.get("trading_mode", "SPOT").upper()
+        if trading_mode == "SPOT":
+            leverage = 1
+            margin_spent = actual_spent
+            notional_val = actual_spent
+            leveraged_qty = executed_qty
+        else:
+            leverage = int(cfg.get("default_leverage", 5))
+            notional_val = round(avg_price * executed_qty, 2)
+            margin_spent = round(notional_val / (leverage if leverage > 0 else 1), 2)
+            actual_spent = margin_spent
+            leveraged_qty = executed_qty
+
         sl_val = round(avg_price * 0.985, 4)
         tp1_val = round(avg_price * 1.025, 4)
         tp2_val = round(avg_price * 1.055, 4)
@@ -1073,7 +1083,7 @@ def execute_trade_order(payload: Dict[str, Any]) -> Dict[str, Any]:
             "tp1_reached": False,
             "dca_count": 0,
             "score": 90.0,
-            "reason": f"Manuell ueber Dashboard gekauft ({leverage}x Hebel)"
+            "reason": f"Manuell ueber Dashboard gekauft ({leverage}x Hebel)" if leverage > 1 else "Manuell ueber Dashboard gekauft (1x Spot)"
         }
 
         positions = bot_engine.load_positions()
@@ -1376,4 +1386,8 @@ if os.path.exists(DIST_DIR):
         if os.path.exists(index_file):
             return FileResponse(index_file)
         return {"message": "CryptoAnalyzer API running."}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=True)
 

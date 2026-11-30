@@ -1,16 +1,34 @@
 import os
 import time
+import json
 import hmac
 import hashlib
 import urllib.parse
 from typing import Dict, Any, List, Optional
 import requests
 
-TESTNET_BASE_URL = "https://testnet.binancefuture.com"
-MAINNET_BASE_URL = "https://fapi.binance.com"
+SPOT_TESTNET_BASE_URL = "https://testnet.binance.vision"
+SPOT_MAINNET_BASE_URL = "https://api.binance.com"
+FUTURES_TESTNET_BASE_URL = "https://testnet.binancefuture.com"
+FUTURES_MAINNET_BASE_URL = "https://fapi.binance.com"
+
+def get_trading_mode() -> str:
+    """Ermittelt den aktuellen Handelsmodus (SPOT oder FUTURES)."""
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    cfg_path = os.path.join(current_dir, "data", "bot_config.json")
+    if os.path.exists(cfg_path):
+        try:
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                mode = str(data.get("trading_mode", "SPOT")).upper()
+                if mode in ["SPOT", "FUTURES"]:
+                    return mode
+        except Exception:
+            pass
+    return os.environ.get("TRADING_MODE", "SPOT").upper()
 
 def get_env_config() -> Dict[str, str]:
-    """Liest Umgebungsvariablen aus .env, .env.example oder dem data-Ordner ein."""
+    """Liest Umgebungsvariablen aus .env, .env.example, data/ oder Binance.txt ein."""
     current_dir = os.path.dirname(os.path.abspath(__file__))
     candidates = [
         os.path.join(current_dir, ".env"),
@@ -30,11 +48,37 @@ def get_env_config() -> Dict[str, str]:
                             k, v = line.split("=", 1)
                             clean_k = k.strip()
                             clean_v = v.strip().strip('"').strip("'")
-                            # Echte Werte bevorzugen, Platzhalter ueberschreiben
                             if clean_k not in env_vars or (env_vars[clean_k].startswith("DEIN_") and not clean_v.startswith("DEIN_")):
                                 env_vars[clean_k] = clean_v
             except Exception:
                 pass
+
+    # Fallback: Binance.txt pruefen falls in .env keine Keys stehen
+    txt_candidates = [
+        os.path.join(current_dir, "..", "Binance.txt"),
+        os.path.join(current_dir, "Binance.txt")
+    ]
+    for txt_path in txt_candidates:
+        if os.path.exists(txt_path):
+            try:
+                with open(txt_path, "r", encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if line.startswith("Public:"):
+                            pub = line.split(":", 1)[1].strip()
+                            if pub and not env_vars.get("BINANCE_TESTNET_API_KEY"):
+                                env_vars["BINANCE_TESTNET_API_KEY"] = pub
+                            if pub and not env_vars.get("BINANCE_API_KEY"):
+                                env_vars["BINANCE_API_KEY"] = pub
+                        elif line.startswith("SecretKey:"):
+                            sec = line.split(":", 1)[1].strip()
+                            if sec and not env_vars.get("BINANCE_TESTNET_API_SECRET"):
+                                env_vars["BINANCE_TESTNET_API_SECRET"] = sec
+                            if sec and not env_vars.get("BINANCE_API_SECRET"):
+                                env_vars["BINANCE_API_SECRET"] = sec
+            except Exception:
+                pass
+
     return env_vars
 
 def is_testnet_mode() -> bool:
@@ -44,8 +88,13 @@ def is_testnet_mode() -> bool:
     return val in ["true", "1", "yes"]
 
 def get_base_url() -> str:
-    """Liefert die passende Binance Basis-URL (Testnet vs. Echtgeld)."""
-    return TESTNET_BASE_URL if is_testnet_mode() else MAINNET_BASE_URL
+    """Liefert die passende Binance Basis-URL (Spot vs. Futures / Testnet vs. Echtgeld)."""
+    mode = get_trading_mode()
+    testnet = is_testnet_mode()
+    if mode == "SPOT":
+        return SPOT_TESTNET_BASE_URL if testnet else SPOT_MAINNET_BASE_URL
+    else:
+        return FUTURES_TESTNET_BASE_URL if testnet else FUTURES_MAINNET_BASE_URL
 
 def get_api_credentials() -> Dict[str, Any]:
     """Gibt API Key und Secret passend zum Modus (Testnet vs. Echtgeld) zurueck."""
@@ -64,7 +113,6 @@ def get_api_credentials() -> Dict[str, Any]:
         data_cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bot_config.json")
         if os.path.exists(data_cfg_path):
             try:
-                import json
                 with open(data_cfg_path, "r", encoding="utf-8") as f:
                     data_cfg = json.load(f)
                     if testnet:
@@ -82,6 +130,25 @@ def get_api_credentials() -> Dict[str, Any]:
         "is_testnet": testnet,
         "is_configured": bool(api_key and api_secret and not api_key.startswith("DEIN_"))
     }
+
+def format_order_quantity(symbol: str, raw_qty: float) -> float:
+    """Rundet die Ordermenge exakt gemaess verifizierter Binance Lot-Size-Spezifikation."""
+    sym = symbol.upper().strip()
+    if not sym.endswith("USDT") and not sym.endswith("BUSD"):
+        sym = f"{sym}USDT"
+
+    if sym == "BTCUSDT":
+        return round(raw_qty, 4)
+    elif sym in ["ETHUSDT", "BNBUSDT", "SOLUSDT"]:
+        return round(raw_qty, 3)
+    elif sym in ["LINKUSDT", "AVAXUSDT"]:
+        return round(raw_qty, 2)
+    elif sym in ["SUIUSDT", "NEARUSDT", "ADAUSDT", "XRPUSDT"]:
+        return round(raw_qty, 1)
+    elif sym in ["DOGEUSDT", "PEPEUSDT"]:
+        return float(int(raw_qty))
+    else:
+        return round(raw_qty, 2)
 
 def sign_params(params: Dict[str, Any], secret: str) -> Dict[str, Any]:
     """Signiert Parameter mit HMAC-SHA256 gemaess Binance API Spezifikation."""
@@ -103,9 +170,10 @@ def binance_signed_request(
     params: Optional[Dict[str, Any]] = None,
     proxies: Optional[Dict[str, str]] = None
 ) -> Dict[str, Any]:
-    """Fuehrt einen signierten Request gegen das Binance Testnet aus."""
+    """Fuehrt einen signierten Request gegen die Binance API aus."""
     creds = get_api_credentials()
-    base_name = "Testnet" if creds.get("is_testnet") else "Echtgeld"
+    mode = get_trading_mode()
+    base_name = f"{'Testnet' if creds.get('is_testnet') else 'Echtgeld'} ({mode})"
 
     if not creds["is_configured"]:
         return {
@@ -138,7 +206,7 @@ def binance_signed_request(
         if res.status_code >= 400:
             err_msg = data.get("msg", str(data))
             return {"success": False, "error": f"Binance {base_name} Fehler ({res.status_code}): {err_msg}"}
-            
+
         return {"success": True, "data": data}
     except Exception as e:
         return {"success": False, "error": f"Netzwerkfehler zu Binance ({base_name}): {str(e)}"}
@@ -153,51 +221,75 @@ def invalidate_balance_cache():
     BALANCE_CACHE["data"] = None
 
 def get_account_balance(proxies: Optional[Dict[str, str]] = None, force_refresh: bool = False) -> Dict[str, Any]:
-    """Ruft Kontostand und freie Mittel im Testnet ab (mit 4s Cache fuer blitzschnelle Ladezeiten)."""
+    """Ruft Kontostand und freie Mittel ab (mit 4s Cache fuer blitzschnelle Ladezeiten)."""
     now = time.time()
     if not force_refresh and BALANCE_CACHE["data"] and (now - BALANCE_CACHE["timestamp"] < 4.0):
         return BALANCE_CACHE["data"]
-        
-    res = binance_signed_request("GET", "/fapi/v2/balance", proxies=proxies)
+
+    mode = get_trading_mode()
+    if mode == "SPOT":
+        endpoint = "/api/v3/account"
+    else:
+        endpoint = "/fapi/v2/balance"
+
+    res = binance_signed_request("GET", endpoint, proxies=proxies)
     if not res.get("success"):
         if BALANCE_CACHE["data"]:
             return BALANCE_CACHE["data"]
         return res
-        
-    raw_balances = res.get("data", [])
-    if isinstance(raw_balances, dict):
-        raw_balances = raw_balances.get("balances", [])
 
+    data = res.get("data", {})
     active_balances = []
     usdt_free = 0.0
 
-    for b in raw_balances:
-        free = float(b.get("availableBalance", b.get("free", 0)))
-        total = float(b.get("balance", b.get("total", 0)))
-        locked = total - free if total >= free else 0.0
-        asset = b.get("asset", "")
-        if total > 0.0000001:
-            active_balances.append({
-                "asset": asset,
-                "free": free,
-                "locked": locked,
-                "total": total
-            })
-            if asset == "USDT":
-                usdt_free = free
+    if mode == "SPOT":
+        raw_balances = data.get("balances", [])
+        for b in raw_balances:
+            free = float(b.get("free", 0))
+            locked = float(b.get("locked", 0))
+            total = free + locked
+            asset = b.get("asset", "")
+            if total > 0.0000001:
+                active_balances.append({
+                    "asset": asset,
+                    "free": free,
+                    "locked": locked,
+                    "total": total
+                })
+                if asset == "USDT":
+                    usdt_free = free
+    else:
+        raw_balances = data if isinstance(data, list) else data.get("balances", [])
+        for b in raw_balances:
+            free = float(b.get("availableBalance", b.get("free", 0)))
+            total = float(b.get("balance", b.get("total", 0)))
+            locked = total - free if total >= free else 0.0
+            asset = b.get("asset", "")
+            if total > 0.0000001:
+                active_balances.append({
+                    "asset": asset,
+                    "free": free,
+                    "locked": locked,
+                    "total": total
+                })
+                if asset == "USDT":
+                    usdt_free = free
 
     result = {
         "success": True,
         "can_trade": True,
         "usdt_free": usdt_free,
         "balances": active_balances,
-        "account_type": "FUTURES"
+        "account_type": mode
     }
     BALANCE_CACHE["timestamp"] = now
     BALANCE_CACHE["data"] = result
     return result
 
 def set_leverage(symbol: str, leverage: int, proxies: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Stellt den Hebel im Futures-Modus ein."""
+    if get_trading_mode() != "FUTURES":
+        return {"success": True, "message": "Im Spot-Modus ist kein Hebel erforderlich."}
     sym = symbol.upper().strip()
     if not sym.endswith("USDT") and not sym.endswith("BUSD"):
         sym += "USDT"
@@ -205,6 +297,9 @@ def set_leverage(symbol: str, leverage: int, proxies: Optional[Dict[str, str]] =
     return binance_signed_request("POST", "/fapi/v1/leverage", params=params, proxies=proxies)
 
 def set_margin_type(symbol: str, margin_type: str = "ISOLATED", proxies: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Stellt den Margin-Typ im Futures-Modus ein."""
+    if get_trading_mode() != "FUTURES":
+        return {"success": True, "message": "Im Spot-Modus ist kein Margin-Typ erforderlich."}
     sym = symbol.upper().strip()
     if not sym.endswith("USDT") and not sym.endswith("BUSD"):
         sym += "USDT"
@@ -216,61 +311,93 @@ def create_order(
     side: str,
     order_type: str = "MARKET",
     quantity: Optional[float] = None,
+    quote_order_qty: Optional[float] = None,
     price: Optional[float] = None,
     reduce_only: bool = False,
     proxies: Optional[Dict[str, str]] = None
 ) -> Dict[str, Any]:
-    """Erstellt eine Kauf- oder Verkaufsorder im Testnet."""
+    """Erstellt eine Kauf- oder Verkaufsorder im Spot- oder Futures-Modus."""
     invalidate_balance_cache()
     sym = symbol.upper().strip()
     if not sym.endswith("USDT") and not sym.endswith("BUSD"):
         sym = f"{sym}USDT"
 
-    params: Dict[str, Any] = {
-        "symbol": sym,
-        "side": side.upper(),
-        "type": order_type.upper()
-    }
-    if reduce_only:
-        params["reduceOnly"] = "true"
+    mode = get_trading_mode()
 
-    if order_type.upper() == "MARKET":
-        if quantity and quantity > 0:
-            params["quantity"] = quantity
-        else:
-            return {"success": False, "error": "Fuer Futures MARKET Orders ist quantity zwingend."}
-    elif order_type.upper() == "LIMIT":
-        if not price or price <= 0:
-            return {"success": False, "error": "Fuer LIMIT Orders ist ein gueltiger Preis erforderlich."}       
-        params["price"] = price
-        params["timeInForce"] = "GTC"
-        if quantity and quantity > 0:
-            params["quantity"] = quantity
-        else:
-            return {"success": False, "error": "Fuer LIMIT Orders muss eine Menge angegeben werden."}
+    if mode == "SPOT":
+        endpoint = "/api/v3/order"
+        params: Dict[str, Any] = {
+            "symbol": sym,
+            "side": side.upper(),
+            "type": order_type.upper()
+        }
+        if order_type.upper() == "MARKET":
+            if side.upper() == "BUY" and quote_order_qty and quote_order_qty > 0:
+                params["quoteOrderQty"] = round(quote_order_qty, 2)
+            elif quantity and quantity > 0:
+                params["quantity"] = format_order_quantity(sym, quantity)
+            elif quote_order_qty and quote_order_qty > 0:
+                params["quoteOrderQty"] = round(quote_order_qty, 2)
+            else:
+                return {"success": False, "error": "Fuer Spot MARKET Orders ist quantity oder quote_order_qty erforderlich."}
+        elif order_type.upper() == "LIMIT":
+            if not price or price <= 0:
+                return {"success": False, "error": "Fuer LIMIT Orders ist ein gueltiger Preis erforderlich."}
+            if not quantity or quantity <= 0:
+                return {"success": False, "error": "Fuer LIMIT Orders muss eine Menge angegeben werden."}
+            params["price"] = price
+            params["quantity"] = format_order_quantity(sym, quantity)
+            params["timeInForce"] = "GTC"
+    else:
+        endpoint = "/fapi/v1/order"
+        params = {
+            "symbol": sym,
+            "side": side.upper(),
+            "type": order_type.upper()
+        }
+        if reduce_only:
+            params["reduceOnly"] = "true"
 
-    res = binance_signed_request("POST", "/fapi/v1/order", params=params, proxies=proxies)
+        if order_type.upper() == "MARKET":
+            if quantity and quantity > 0:
+                params["quantity"] = format_order_quantity(sym, quantity)
+            else:
+                return {"success": False, "error": "Fuer Futures MARKET Orders ist quantity zwingend."}
+        elif order_type.upper() == "LIMIT":
+            if not price or price <= 0:
+                return {"success": False, "error": "Fuer LIMIT Orders ist ein gueltiger Preis erforderlich."}
+            if not quantity or quantity <= 0:
+                return {"success": False, "error": "Fuer LIMIT Orders muss eine Menge angegeben werden."}
+            params["price"] = price
+            params["quantity"] = format_order_quantity(sym, quantity)
+            params["timeInForce"] = "GTC"
+
+    res = binance_signed_request("POST", endpoint, params=params, proxies=proxies)
     return res
 
 def get_open_orders(symbol: Optional[str] = None, proxies: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Ruft aktive offene Orders ab."""
+    mode = get_trading_mode()
+    endpoint = "/api/v3/openOrders" if mode == "SPOT" else "/fapi/v1/openOrders"
     params = {}
     if symbol:
         sym = symbol.upper().strip()
         if not sym.endswith("USDT") and not sym.endswith("BUSD"):
             sym = f"{sym}USDT"
         params["symbol"] = sym
-        
-    return binance_signed_request("GET", "/fapi/v1/openOrders", params=params, proxies=proxies)
+
+    return binance_signed_request("GET", endpoint, params=params, proxies=proxies)
 
 def cancel_order(symbol: str, order_id: int, proxies: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Storniert eine offene Order."""
+    mode = get_trading_mode()
+    endpoint = "/api/v3/order" if mode == "SPOT" else "/fapi/v1/order"
     sym = symbol.upper().strip()
     if not sym.endswith("USDT") and not sym.endswith("BUSD"):
         sym = f"{sym}USDT"
-        
+
     params = {
         "symbol": sym,
         "orderId": order_id
     }
-    return binance_signed_request("DELETE", "/fapi/v1/order", params=params, proxies=proxies)
+    return binance_signed_request("DELETE", endpoint, params=params, proxies=proxies)

@@ -351,27 +351,43 @@ def close_active_position(pos_id: str, exit_reason: str, proxies: Optional[Dict[
     symbol = pos["symbol"]
     avg_exit_price = float(pos.get("current_price", pos.get("entry_price", 1.0)))
     executed_qty = float(pos.get("actual_qty", pos.get("qty", 0.0)))
+    cfg = load_config()
+    trading_mode = cfg.get("trading_mode", "SPOT").upper()
     
-    # Optionaler Spot-Verkauf auf Binance Testnet komplett asynchron im Hintergrund
-    # (Damit das Schliessen im Dashboard IMMER in unter 5 Millisekunden reagiert!)
-    def _async_futures_cleanup(sym: str, raw_q: float, side: str, px: Optional[Dict[str, str]]):
+    # Optionaler Spot- oder Futures-Verkauf auf Binance im Hintergrund
+    def _async_order_cleanup(sym: str, raw_q: float, side: str, px: Optional[Dict[str, str]]):
         try:
-            target_qty = round(raw_q, 3) # simplified rounding
-            if target_qty > 0:
-                binance_trader.create_order(
-                    symbol=sym,
-                    side=side,
-                    order_type="MARKET",
-                    quantity=target_qty,
-                    reduce_only=True,
-                    proxies=px
-                )
-        except Exception:
-            pass
+            if trading_mode == "SPOT":
+                sell_q = get_spot_sell_quantity(sym, raw_q, proxies=px)
+                if sell_q > 0:
+                    order_res = binance_trader.create_order(
+                        symbol=sym,
+                        side="SELL",
+                        order_type="MARKET",
+                        quantity=sell_q,
+                        proxies=px
+                    )
+                    if not order_res.get("success"):
+                        add_bot_log("WARNING", f"Spot Verkauf fuer {sym} ({sell_q}) fehlgeschlagen: {order_res.get('error')}")
+            else:
+                target_qty = binance_trader.format_order_quantity(sym, raw_q)
+                if target_qty > 0:
+                    order_res = binance_trader.create_order(
+                        symbol=sym,
+                        side=side,
+                        order_type="MARKET",
+                        quantity=target_qty,
+                        reduce_only=True,
+                        proxies=px
+                    )
+                    if not order_res.get("success"):
+                        add_bot_log("WARNING", f"Futures Schliessung fuer {sym} ({target_qty}) fehlgeschlagen: {order_res.get('error')}")
+        except Exception as e:
+            add_bot_log("WARNING", f"Cleanup Order Fehler fuer {sym}: {str(e)}")
 
     if executed_qty > 0:
         threading.Thread(
-            target=_async_futures_cleanup,
+            target=_async_order_cleanup,
             args=(symbol, executed_qty, "BUY" if pos.get("side", "LONG") == "SHORT" else "SELL", proxies),
             daemon=True
         ).start()
@@ -389,8 +405,8 @@ def close_active_position(pos_id: str, exit_reason: str, proxies: Optional[Dict[
 
     base_diff = max(-1.0, min(10.0, raw_diff))
 
-    roi_pct = round(base_diff * 100 * leverage, 2)
-    pnl_usdt = round(margin_spent * (base_diff * leverage), 2)
+    roi_pct = round(base_diff * 100 * (leverage if leverage > 1 else 1), 2)
+    pnl_usdt = round(margin_spent * (base_diff * (leverage if leverage > 1 else 1)), 2)
     quote_received = round(max(0.0, margin_spent + pnl_usdt), 2)
     
     # Position sofort aus aktiven Positionen entfernen
@@ -592,10 +608,12 @@ def check_open_positions_lifecycle(get_current_price_func, analysis_func, proxie
                                 )
                                 
                                 # Fuehre Nachkauf-Order aus
+                                dca_qty = binance_trader.format_order_quantity(sym, dca_order_size / curr_price) if curr_price > 0 else 0.0
                                 dca_res = binance_trader.create_order(
                                     symbol=sym,
                                     side="BUY",
                                     order_type="MARKET",
+                                    quantity=dca_qty,
                                     quote_order_qty=dca_order_size,
                                     proxies=proxies
                                 )
@@ -851,48 +869,46 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                     avg_price = float(candidate.get("current_price", 1.0))
                     sl_val = avg_price * 0.985
 
-                sl_dist_pct = abs((avg_price - sl_val) / avg_price) * 100 if avg_price > 0 else 2.0
-                leverage = calculate_ai_leverage(score, sl_dist_pct, cfg)
-                
-                trade_side = "SELL" if signal == "SELL" else "BUY"
-                position_side = "SHORT" if signal == "SELL" else "LONG"
-                
-                # Set Leverage and Margin
-                binance_trader.set_leverage(sym, leverage, proxies=proxies)
-                binance_trader.set_margin_type(sym, "ISOLATED", proxies=proxies)
-                
-                # Calculate Quantity in Base Asset
-                raw_qty = (order_size * leverage) / avg_price
-                
-                # Exakte Lot-Size Dezimalstellen gemaess verifizierter Binance Spezifikation
-                if sym in ["BTCUSDT"]:
-                    target_qty = round(raw_qty, 4)
-                elif sym in ["ETHUSDT", "BNBUSDT", "SOLUSDT"]:
-                    target_qty = round(raw_qty, 3)
-                elif sym in ["LINKUSDT", "AVAXUSDT"]:
-                    target_qty = round(raw_qty, 2)
-                elif sym in ["SUIUSDT", "NEARUSDT", "ADAUSDT", "XRPUSDT"]:
-                    target_qty = round(raw_qty, 1)
-                elif sym in ["DOGEUSDT", "PEPEUSDT"]:
-                    target_qty = float(int(raw_qty))
+                trading_mode = cfg.get("trading_mode", "SPOT").upper()
+                if trading_mode == "SPOT":
+                    leverage = 1
+                    trade_side = "BUY"
+                    position_side = "LONG"
+                    target_qty = binance_trader.format_order_quantity(sym, order_size / avg_price) if avg_price > 0 else 0.0
+                    if target_qty <= 0:
+                        add_bot_log("WARNING", f"Geplante Kaufmenge fuer {sym} ist nach Lot-Size-Rundung <= 0. Setup uebersprungen.")
+                        continue
+                    order_res = binance_trader.create_order(
+                        symbol=sym,
+                        side="BUY",
+                        order_type="MARKET",
+                        quantity=target_qty,
+                        quote_order_qty=order_size,
+                        proxies=proxies
+                    )
                 else:
-                    target_qty = round(raw_qty, 2)
-                    
-                if target_qty <= 0:
-                    add_bot_log("WARNING", f"Geplante Kaufmenge fuer {sym} ({raw_qty}) ist nach Lot-Size-Rundung <= 0. Setup uebersprungen.")
-                    continue
-
-                order_res = binance_trader.create_order(
-                    symbol=sym,
-                    side=trade_side,
-                    order_type="MARKET",
-                    quantity=target_qty,
-                    proxies=proxies
-                )
+                    sl_dist_pct = abs((avg_price - sl_val) / avg_price) * 100 if avg_price > 0 else 2.0
+                    leverage = calculate_ai_leverage(score, sl_dist_pct, cfg)
+                    trade_side = "SELL" if signal == "SELL" else "BUY"
+                    position_side = "SHORT" if signal == "SELL" else "LONG"
+                    binance_trader.set_leverage(sym, leverage, proxies=proxies)
+                    binance_trader.set_margin_type(sym, "ISOLATED", proxies=proxies)
+                    raw_qty = (order_size * leverage) / avg_price if avg_price > 0 else 0.0
+                    target_qty = binance_trader.format_order_quantity(sym, raw_qty)
+                    if target_qty <= 0:
+                        add_bot_log("WARNING", f"Geplante Kaufmenge fuer {sym} ({raw_qty}) ist nach Lot-Size-Rundung <= 0. Setup uebersprungen.")
+                        continue
+                    order_res = binance_trader.create_order(
+                        symbol=sym,
+                        side=trade_side,
+                        order_type="MARKET",
+                        quantity=target_qty,
+                        proxies=proxies
+                    )
                 
                 if order_res.get("success"):
                     data = order_res.get("data", {})
-                    executed_qty = float(data.get("executedQty", 0.0))
+                    executed_qty = float(data.get("executedQty", target_qty))
                     fills = data.get("fills", [])
                     
                     if fills:
@@ -900,8 +916,17 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                     else:
                         avg_price = float(candidate.get("current_price", 1.0))
                         
-                    actual_spent = avg_price * executed_qty
-                    usdt_free -= actual_spent
+                    if trading_mode == "SPOT":
+                        cummulative_quote = float(data.get("cummulativeQuoteQty", 0.0))
+                        actual_spent = cummulative_quote if cummulative_quote > 0 else (avg_price * executed_qty)
+                        margin_spent = actual_spent
+                        notional_val = actual_spent
+                        usdt_free -= actual_spent
+                    else:
+                        notional_val = avg_price * executed_qty
+                        margin_spent = notional_val / (leverage if leverage > 0 else 1)
+                        actual_spent = margin_spent
+                        usdt_free -= actual_spent
                     
                     # Setup-Werte uebernehmen
                     try:
@@ -935,10 +960,6 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                     tp1_val = smart_round(tp1_val, avg_price)
                     tp2_val = smart_round(tp2_val, avg_price)
 
-                    sl_dist_pct = abs((avg_price - sl_val) / avg_price) * 100 if avg_price > 0 else 2.0
-                    leverage = calculate_ai_leverage(score, sl_dist_pct, cfg)
-                    notional_val = actual_spent * leverage
-                    leveraged_qty = round(executed_qty * leverage, 5)
                     clean_entry = smart_round(avg_price, avg_price)
 
                     new_pos = {
@@ -947,13 +968,13 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                         "coin": coin,
                         "side": position_side,
                         "leverage": leverage,
-                        "margin_spent": round(actual_spent, 2),
+                        "margin_spent": round(margin_spent, 2),
                         "notional_value": round(notional_val, 2),
                         "entry_price": clean_entry,
                         "current_price": clean_entry,
-                        "qty": leveraged_qty,
+                        "qty": executed_qty,
                         "actual_qty": executed_qty,
-                        "quote_spent": round(actual_spent, 2),
+                        "quote_spent": round(margin_spent, 2),
                         "liquidation_price": liq_price,
                         "stop_loss": sl_val,
                         "take_profit_1": tp1_val,
