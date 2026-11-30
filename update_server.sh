@@ -23,6 +23,19 @@ echo "=== 3. Lade Strato-Portal neu ==="
 git checkout update_server.sh 2>/dev/null || true
 git pull
 
+# Automatische Swap-Erstellung zum Schutz vor RAM-Ueberlauf (OOM-Crashes)
+if [ -f /proc/swaps ] && [ $(wc -l < /proc/swaps) -le 1 ]; then
+    echo "=== Aktiviere 2 GB Swap-Speicher gegen Server-Abstuerze ==="
+    fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 2>/dev/null || true
+    if [ -f /swapfile ]; then
+        chmod 600 /swapfile
+        mkswap /swapfile 2>/dev/null || true
+        swapon /swapfile 2>/dev/null || true
+        grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab 2>/dev/null || true
+        echo "Swap-Speicher erfolgreich aktiv."
+    fi
+fi
+
 # Automatische Erstellung der .env aus .env.example falls noch nicht vorhanden
 if [ ! -f "crypto-analyzer/backend/.env" ] && [ -f "crypto-analyzer/backend/.env.example" ]; then
     cp crypto-analyzer/backend/.env.example crypto-analyzer/backend/.env
