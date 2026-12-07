@@ -91,17 +91,17 @@ export const AutoTradingPanel: React.FC<AutoTradingPanelProps> = ({
       if (res && res.success) {
         setApiSaveMsg({
           type: 'success',
-          text: `✓ Verbindung erfolgreich! Guthaben: $${res.usdt_free?.toFixed(2) || '0.00'} USDT`
+          text: `✓ ${res.message || `Verbindung erfolgreich! Guthaben: $${res.usdt_free?.toFixed(2) || '0.00'} USDT`}`
         });
         setApiKeyInput('');
         setApiSecretInput('');
         await loadApiCredentialsStatus();
         refreshAll();
-        setTimeout(() => setShowApiModal(false), 2000);
+        setTimeout(() => setShowApiModal(false), 2500);
       } else {
         setApiSaveMsg({
           type: 'error',
-          text: `Verbindungsfehler: ${res.error || 'Ungültige API-Keys'}`
+          text: `${res.error || 'Ungültige API-Keys'}`
         });
       }
     } catch (err: any) {
