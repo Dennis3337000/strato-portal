@@ -725,6 +725,39 @@ export async function updateServerBotConfig(config: any): Promise<any> {
   }
 }
 
+export async function saveBotCredentials(credentials: {
+  api_key: string;
+  api_secret: string;
+  is_testnet: boolean;
+  trading_mode: 'SPOT' | 'FUTURES';
+}): Promise<{ success: boolean; connected?: boolean; error?: string; message?: string; usdt_free?: number }> {
+  try {
+    const res = await apiFetch('/api/bot/credentials', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials)
+    });
+    return await res.json();
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Verbindungsfehler' };
+  }
+}
+
+export async function getBotCredentials(): Promise<{
+  is_configured: boolean;
+  is_testnet: boolean;
+  trading_mode: 'SPOT' | 'FUTURES';
+  masked_key: string;
+} | null> {
+  try {
+    const res = await apiFetch('/api/bot/credentials');
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 export async function closeServerBotPosition(positionId: string): Promise<any> {
   const res = await apiFetch('/api/bot/close-position', {
     method: 'POST',

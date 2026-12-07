@@ -42,6 +42,21 @@ if [ ! -f "crypto-analyzer/backend/.env" ] && [ -f "crypto-analyzer/backend/.env
     echo "backend/.env wurde automatisch aus .env.example erstellt."
 fi
 
+# Falls Binance.txt vorhanden ist, Keys automatisch in backend/.env uebertragen
+if [ -f "crypto-analyzer/Binance.txt" ]; then
+    PUB=$(grep -i "Public:" crypto-analyzer/Binance.txt | cut -d':' -f2 | tr -d ' \r\n')
+    SEC=$(grep -i "SecretKey:" crypto-analyzer/Binance.txt | cut -d':' -f2 | tr -d ' \r\n')
+    if [ -n "$PUB" ] && [ -n "$SEC" ]; then
+        if [ ! -f "crypto-analyzer/backend/.env" ]; then
+            cp crypto-analyzer/backend/.env.example crypto-analyzer/backend/.env
+        fi
+        sed -i "s|^BINANCE_TESTNET_API_KEY=.*|BINANCE_TESTNET_API_KEY=$PUB|" crypto-analyzer/backend/.env
+        sed -i "s|^BINANCE_TESTNET_API_SECRET=.*|BINANCE_TESTNET_API_SECRET=$SEC|" crypto-analyzer/backend/.env
+        sed -i "s|^BINANCE_USE_TESTNET=.*|BINANCE_USE_TESTNET=true|" crypto-analyzer/backend/.env
+        echo "Binance API-Keys aus Binance.txt erfolgreich in backend/.env uebertragen."
+    fi
+fi
+
 # Loesche versehentlich erzeugte CRLF-Dateien falls vorhanden
 rm -f "docker-compose.yml"*$'\r'* 2>/dev/null || true
 

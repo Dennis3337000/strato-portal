@@ -44,6 +44,8 @@ services:
     networks:
       - strato-net
     restart: unless-stopped
+    env_file:
+      - ./crypto-analyzer/backend/.env
     volumes:
       - crypto-analyzer-data:/app/backend/data
 

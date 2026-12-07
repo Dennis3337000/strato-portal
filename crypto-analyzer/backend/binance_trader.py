@@ -56,7 +56,8 @@ def get_env_config() -> Dict[str, str]:
     # Fallback: Binance.txt pruefen falls in .env keine Keys stehen
     txt_candidates = [
         os.path.join(current_dir, "..", "Binance.txt"),
-        os.path.join(current_dir, "Binance.txt")
+        os.path.join(current_dir, "Binance.txt"),
+        os.path.join(current_dir, "data", "Binance.txt")
     ]
     for txt_path in txt_candidates:
         if os.path.exists(txt_path):
@@ -83,8 +84,19 @@ def get_env_config() -> Dict[str, str]:
 
 def is_testnet_mode() -> bool:
     """Prueft ob der Bot im Testnet-Modus laeuft."""
+    # Erst bot_config.json pruefen falls dort hinterlegt
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    cfg_path = os.path.join(current_dir, "data", "bot_config.json")
+    if os.path.exists(cfg_path):
+        try:
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if "is_testnet" in data:
+                    return bool(data["is_testnet"])
+        except Exception:
+            pass
     cfg = get_env_config()
-    val = os.environ.get("BINANCE_USE_TESTNET", cfg.get("BINANCE_USE_TESTNET", "true")).lower()
+    val = str(os.environ.get("BINANCE_USE_TESTNET", cfg.get("BINANCE_USE_TESTNET", "true"))).lower()
     return val in ["true", "1", "yes"]
 
 def get_base_url() -> str:
@@ -109,8 +121,8 @@ def get_api_credentials() -> Dict[str, Any]:
         api_secret = os.environ.get("BINANCE_API_SECRET") or cfg.get("BINANCE_API_SECRET", "")
 
     # Fallback auf bot_config.json im persistenten Docker-Datenvolume
+    data_cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bot_config.json")
     if not api_key or api_key.startswith("DEIN_"):
-        data_cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bot_config.json")
         if os.path.exists(data_cfg_path):
             try:
                 with open(data_cfg_path, "r", encoding="utf-8") as f:
@@ -129,6 +141,60 @@ def get_api_credentials() -> Dict[str, Any]:
         "api_secret": api_secret,
         "is_testnet": testnet,
         "is_configured": bool(api_key and api_secret and not api_key.startswith("DEIN_"))
+    }
+
+def save_api_credentials(api_key: str, api_secret: str, is_testnet: bool = True, trading_mode: str = "SPOT") -> Dict[str, Any]:
+    """Speichert neue API-Zugangsdaten dauerhaft in data/bot_config.json."""
+    data_cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bot_config.json")
+    os.makedirs(os.path.dirname(data_cfg_path), exist_ok=True)
+    cfg = {}
+    if os.path.exists(data_cfg_path):
+        try:
+            with open(data_cfg_path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+        except Exception:
+            cfg = {}
+
+    clean_key = api_key.strip()
+    clean_secret = api_secret.strip()
+    mode = trading_mode.strip().upper()
+    if mode not in ["SPOT", "FUTURES"]:
+        mode = "SPOT"
+
+    cfg["trading_mode"] = mode
+    cfg["is_testnet"] = is_testnet
+
+    if is_testnet:
+        cfg["binance_testnet_api_key"] = clean_key
+        cfg["binance_testnet_api_secret"] = clean_secret
+        os.environ["BINANCE_USE_TESTNET"] = "true"
+        os.environ["BINANCE_TESTNET_API_KEY"] = clean_key
+        os.environ["BINANCE_TESTNET_API_SECRET"] = clean_secret
+    else:
+        cfg["binance_api_key"] = clean_key
+        cfg["binance_api_secret"] = clean_secret
+        os.environ["BINANCE_USE_TESTNET"] = "false"
+        os.environ["BINANCE_API_KEY"] = clean_key
+        os.environ["BINANCE_API_SECRET"] = clean_secret
+
+    os.environ["TRADING_MODE"] = mode
+
+    with open(data_cfg_path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+
+    invalidate_balance_cache()
+    return get_api_credentials()
+
+def get_masked_api_credentials() -> Dict[str, Any]:
+    """Liefert den Sicherheits-Status ohne Herausgabe des Secret-Keys."""
+    creds = get_api_credentials()
+    key = creds.get("api_key", "")
+    masked = f"{key[:6]}...{key[-4:]}" if len(key) >= 10 else ("Konfiguriert" if key else "Nicht hinterlegt")
+    return {
+        "is_configured": creds.get("is_configured", False),
+        "is_testnet": creds.get("is_testnet", True),
+        "trading_mode": get_trading_mode(),
+        "masked_key": masked
     }
 
 def format_order_quantity(symbol: str, raw_qty: float) -> float:

@@ -249,6 +249,8 @@ export interface ServerBotStatus {
   win_rate_pct: number;
   total_pnl_usdt: number;
   is_testnet?: boolean;
+  is_configured?: boolean;
+  trading_mode?: 'SPOT' | 'FUTURES';
   circuit_breaker_active?: boolean;
   today_net_pnl?: number;
   daily_loss_limit?: number;

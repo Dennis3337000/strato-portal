@@ -282,6 +282,8 @@ def get_bot_status(price_provider_func=None) -> Dict[str, Any]:
         "capital_growth_pct": capital_growth_pct,
         "wallet_testnet_usdt": round(CACHED_USDT_FREE, 2),
         "is_testnet": binance_trader.is_testnet_mode(),
+        "is_configured": binance_trader.get_api_credentials()["is_configured"],
+        "trading_mode": binance_trader.get_trading_mode(),
         "open_positions_count": len(positions),
         "open_positions": positions,
         "total_trades": total_trades,
@@ -820,14 +822,14 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
             # 3. 100% SICHERHEITS-FILTER (A+ Setup Kriterien fuer maximale Trefferquote):
             cand_rsi = float(candidate.get("rsi_15m", 50.0))
             cand_sig_label = str(candidate.get("signal_label", "")).upper()
+            trading_mode = cfg.get("trading_mode", "SPOT").upper()
             
             # Setup-Typ A: Dip-Reversal & Akkumulation (Boden-Kauf)
             is_dip_entry = (
                 score >= min_score and
                 signal == "BUY" and
-                range_pos <= 35.0 and
-                dist_buy <= 1.2 and
-                cand_rsi <= 46.0
+                range_pos <= 40.0 and
+                cand_rsi <= 50.0
             )
             
             # Setup-Typ B: Breakout-Momentum (Dynamischer Ausbruch ueber Widerstand)
@@ -835,13 +837,31 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                 score >= min_score and
                 signal == "BUY" and
                 "BREAKOUT" in cand_sig_label and
-                cand_rsi >= 52.0 and
+                cand_rsi >= 50.0 and
                 cand_rsi <= 75.0 and
                 range_pos >= 60.0
             )
+
+            # Setup-Typ C: Trend-Pullback Bounce (Gesunder Dip im 1h-Aufwaertstrend)
+            is_pullback_entry = (
+                score >= min_score and
+                signal == "BUY" and
+                ("PULLBACK" in cand_sig_label or "REVERSAL" in cand_sig_label) and
+                cand_rsi >= 36.0 and
+                cand_rsi <= 65.0 and
+                range_pos <= 68.0
+            )
+
+            # Setup-Typ D: Solider Buy (Score >= min_score und klares Kaufsignal)
+            is_strong_buy = (
+                score >= min_score and
+                signal == "BUY" and
+                cand_rsi <= 72.0
+            )
             
-            # Setup-Typ C: Short Sell an Widerstand
+            # Setup-Typ E: Short Sell an Widerstand (NUR IM FUTURES-MODUS ERLAUBT!)
             is_short_entry = (
+                trading_mode == "FUTURES" and
                 score >= min_score and
                 signal == "SELL" and
                 range_pos >= 68.0 and
@@ -852,8 +872,14 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
             if not btc_allows_longs:
                 is_dip_entry = False
                 is_breakout_entry = False
+                is_pullback_entry = False
+                is_strong_buy = False
                 
-            is_valid_entry = is_dip_entry or is_breakout_entry or is_short_entry
+            is_valid_entry = is_dip_entry or is_breakout_entry or is_pullback_entry or is_strong_buy or is_short_entry
+
+            if trading_mode == "SPOT" and signal == "SELL":
+                # Im Spot-Modus koennen keine Leerverkaeufe getaetigt werden
+                continue
             
             if is_valid_entry:
                 add_bot_log("INFO", f"100% A+ Setup gefunden: {coin} (Score: {score}, Signal: {candidate.get('signal_label')}, Range: {range_pos}%, RSI: {cand_rsi})")

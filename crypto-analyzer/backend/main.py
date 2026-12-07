@@ -425,9 +425,9 @@ def get_btc_market_regime() -> Dict[str, Any]:
             status = "BEARISH_DUMP"
             reason = f"BTC im aktiven Abwaertstrend unter EMA20 (${btc_ema_20_1h:.0f}) & EMA50 (${btc_ema_50_1h:.0f}) mit fallendem Momentum"
         elif is_downtrend:
-            allow_buys = False
-            status = "BEARISH_DOWNTREND"
-            reason = f"BTC unter 1h EMA20 (${btc_ema_20_1h:.0f}) & EMA50 (${btc_ema_50_1h:.0f}) - Altcoin-Kaeufe gesperrt (Gefahr fallender Messer)"
+            allow_buys = True
+            status = "CONSOLIDATION_CAUTION"
+            reason = f"BTC konsolidiert unter 1h EMA20 (${btc_ema_20_1h:.0f}) - A+ Setups (Score >= 75) erlaubt"
 
         regime_data = {
             "btc_price": btc_price,
@@ -743,6 +743,19 @@ def get_trading_analysis(symbol: str = "BTCUSDT") -> Dict[str, Any]:
             setup_type = "Warten auf Reversal-Bestaetigung"
             confidence = "7/10"
             rationale = f"Kurs hat die Kauf-Range erreicht ({range_position_pct}%), aber es fehlt noch ein bullisches Kerzenmuster oder Kaeufer-Volumen."
+    # REGEL 2B: Long Trend-Pullback Bounce (Gesunder Dip im 1h-Aufwaertstrend)
+    elif trend_regime in ["BULLISH_UPTREND", "PULLBACK_SUPPORT"] and range_position_pct <= 65.0 and 38.0 <= rsi_15m <= 64.0 and (candle_is_bullish or buyer_dominance or macd_bullish):
+        signal = "BUY"
+        signal_label = "KAUFEN (TREND-PULLBACK BOUNCE)"
+        setup_type = "Trend-Pullback an dynamischem Support"
+        entry_target = smart_round(current_price, current_price)
+        entry_min = buy_range_min
+        entry_max = smart_round(max(current_price, buy_range_max), current_price)
+        stop_loss = long_sl
+        take_profit_1 = long_tp1
+        take_profit_2 = long_tp2
+        confidence = "8/10"
+        rationale = f"Gesunder Pullback im 1h-Aufwaertstrend ({trend_1h.get('label')}). RSI 15m ({rsi_15m:.1f}) abgekuehlt, Momentum intakt. Trendfortsetzung erwartet."
     # REGEL 3: Breakout-Momentum (Nur im echten 1h Bullentrend mit Volumen)
     elif current_price >= (resistance_1 * 0.99) and trend_regime in ["BULLISH_UPTREND", "PULLBACK_SUPPORT"] and macd_bullish and buyer_dominance and rsi_15m >= 52.0:
         signal = "BUY"
@@ -1202,15 +1215,14 @@ def startup_event():
     # Render Anti-Sleep Worker starten
     threading.Thread(target=run_render_keepalive, daemon=True).start()
 
-    creds = binance_trader.get_api_credentials()
-    if creds["is_configured"]:
-        bot_engine.start_bot_background(
-            get_price_func=get_coin_current_price,
-            analysis_func=get_trading_analysis,
-            best_pick_func=get_best_buy_pick,
-            btc_regime_func=get_btc_market_regime,
-            proxies=PROXIES
-        )
+    # Hintergrund-Bot-Worker immer starten, damit er autonom laeuft
+    bot_engine.start_bot_background(
+        get_price_func=get_coin_current_price,
+        analysis_func=get_trading_analysis,
+        best_pick_func=get_best_buy_pick,
+        btc_regime_func=get_btc_market_regime,
+        proxies=PROXIES
+    )
 
 ACTIVE_TOKENS: Dict[str, float] = {}
 
@@ -1312,6 +1324,54 @@ def update_bot_config_api(payload: Dict[str, Any], request: Request) -> Dict[str
         cfg[k] = v
     bot_engine.save_config(cfg)
     return {"success": True, "config": cfg}
+
+@app.post("/api/bot/credentials")
+def update_bot_credentials_api(payload: Dict[str, Any], request: Request) -> Dict[str, Any]:
+    """Aktualisiert die Binance API-Zugangsdaten sicher."""
+    verify_auth_header(request)
+    api_key = payload.get("api_key", "").strip()
+    api_secret = payload.get("api_secret", "").strip()
+    is_testnet = bool(payload.get("is_testnet", True))
+    trading_mode = str(payload.get("trading_mode", "SPOT")).upper()
+
+    if not api_key or not api_secret:
+        raise HTTPException(status_code=400, detail="API Key und Secret duerfen nicht leer sein.")
+
+    binance_trader.save_api_credentials(api_key, api_secret, is_testnet=is_testnet, trading_mode=trading_mode)
+
+    # Sofort Verbindung testen
+    bal_res = binance_trader.get_account_balance(proxies=PROXIES, force_refresh=True)
+    if bal_res.get("success"):
+        bot_engine.update_cached_usdt(bal_res.get("usdt_free", 0.0))
+        cfg = bot_engine.load_config()
+        if cfg.get("enabled", True):
+            bot_engine.start_bot_background(
+                get_price_func=get_coin_current_price,
+                analysis_func=get_trading_analysis,
+                best_pick_func=get_best_buy_pick,
+                btc_regime_func=get_btc_market_regime,
+                proxies=PROXIES
+            )
+        return {
+            "success": True,
+            "connected": True,
+            "message": "Binance-Verbindung erfolgreich hergestellt!",
+            "usdt_free": bal_res.get("usdt_free", 0.0),
+            "trading_mode": trading_mode,
+            "is_testnet": is_testnet
+        }
+    else:
+        return {
+            "success": False,
+            "connected": False,
+            "error": bal_res.get("error", "Verbindung fehlgeschlagen")
+        }
+
+@app.get("/api/bot/credentials")
+def get_bot_credentials_api(request: Request) -> Dict[str, Any]:
+    """Gibt den Status der konfigurierten Zugangsdaten zurueck (ohne Secret)."""
+    verify_auth_header(request)
+    return binance_trader.get_masked_api_credentials()
 
 @app.post("/api/bot/close-position")
 def close_bot_position_api(payload: Dict[str, Any], request: Request) -> Dict[str, Any]:

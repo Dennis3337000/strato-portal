@@ -11,7 +11,9 @@ import {
   resetServerBotJournal,
   triggerEmergencyStop,
   sendTelegramTestMessage,
-  unlockCircuitBreaker
+  unlockCircuitBreaker,
+  saveBotCredentials,
+  getBotCredentials
 } from '../binanceService';
 
 interface AutoTradingPanelProps {
@@ -47,6 +49,70 @@ export const AutoTradingPanel: React.FC<AutoTradingPanelProps> = ({
   const [isTestingTelegram, setIsTestingTelegram] = useState<boolean>(false);
   const [isUnlockingCb, setIsUnlockingCb] = useState<boolean>(false);
   const [maxPositions, setMaxPositions] = useState<number>(propServerBot?.config?.max_open_positions || 8);
+
+  // Binance API Key Konfiguration Modal State
+  const [showApiModal, setShowApiModal] = useState<boolean>(false);
+  const [apiKeyInput, setApiKeyInput] = useState<string>('');
+  const [apiSecretInput, setApiSecretInput] = useState<string>('');
+  const [apiIsTestnet, setApiIsTestnet] = useState<boolean>(true);
+  const [apiTradingMode, setApiTradingMode] = useState<'SPOT' | 'FUTURES'>('SPOT');
+  const [isSavingApi, setIsSavingApi] = useState<boolean>(false);
+  const [apiSaveMsg, setApiSaveMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [maskedKey, setMaskedKey] = useState<string>('');
+
+  const loadApiCredentialsStatus = async () => {
+    const creds = await getBotCredentials();
+    if (creds) {
+      setMaskedKey(creds.masked_key);
+      setApiIsTestnet(creds.is_testnet);
+      setApiTradingMode(creds.trading_mode || 'SPOT');
+    }
+  };
+
+  useEffect(() => {
+    loadApiCredentialsStatus();
+  }, []);
+
+  const handleSaveApiCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!apiKeyInput.trim() || !apiSecretInput.trim()) {
+      setApiSaveMsg({ type: 'error', text: 'Bitte API-Key und Secret ausfüllen.' });
+      return;
+    }
+    setIsSavingApi(true);
+    setApiSaveMsg(null);
+    try {
+      const res = await saveBotCredentials({
+        api_key: apiKeyInput.trim(),
+        api_secret: apiSecretInput.trim(),
+        is_testnet: apiIsTestnet,
+        trading_mode: apiTradingMode
+      });
+      if (res && res.success) {
+        setApiSaveMsg({
+          type: 'success',
+          text: `✓ Verbindung erfolgreich! Guthaben: $${res.usdt_free?.toFixed(2) || '0.00'} USDT`
+        });
+        setApiKeyInput('');
+        setApiSecretInput('');
+        await loadApiCredentialsStatus();
+        refreshAll();
+        setTimeout(() => setShowApiModal(false), 2000);
+      } else {
+        setApiSaveMsg({
+          type: 'error',
+          text: `Verbindungsfehler: ${res.error || 'Ungültige API-Keys'}`
+        });
+      }
+    } catch (err: any) {
+      setApiSaveMsg({
+        type: 'error',
+        text: `Fehler: ${err.message}`
+      });
+    } finally {
+      setIsSavingApi(false);
+    }
+  };
 
   const handleMaxPositionsChange = async (newMax: number) => {
     setMaxPositions(newMax);
@@ -366,6 +432,31 @@ export const AutoTradingPanel: React.FC<AutoTradingPanelProps> = ({
             </div>
           )}
 
+          {/* API-Keys Button */}
+          <button
+            onClick={() => {
+              loadApiCredentialsStatus();
+              setShowApiModal(true);
+            }}
+            className="api-keys-btn"
+            title="Binance API-Schlüssel & Modus konfigurieren"
+            style={{
+              background: serverBot?.is_configured ? 'rgba(0, 230, 118, 0.12)' : 'rgba(255, 56, 96, 0.2)',
+              border: serverBot?.is_configured ? '1px solid rgba(0, 230, 118, 0.4)' : '1px solid var(--color-red)',
+              color: serverBot?.is_configured ? 'var(--color-green)' : 'var(--color-red)',
+              padding: '8px 14px',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontSize: '12px',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            🔑 API-Keys {serverBot?.is_configured ? '✓' : '!'}
+          </button>
+
           {/* Telegram Test Button */}
           <button
             onClick={handleTestTelegram}
@@ -420,6 +511,47 @@ export const AutoTradingPanel: React.FC<AutoTradingPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Warnung wenn API-Keys fehlen */}
+      {!serverBot?.is_configured && (
+        <div style={{
+          background: 'rgba(255, 56, 96, 0.15)',
+          border: '1px solid var(--color-red)',
+          borderRadius: '8px',
+          padding: '12px 18px',
+          margin: '12px 0',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+          color: '#ff3860',
+          fontSize: '13px',
+          fontWeight: 600
+        }}>
+          <div>
+            <strong>⚠️ Binance API-Schlüssel nicht hinterlegt:</strong> Der 24/7 Trading-Bot kann erst Aufträge eröffnen, wenn deine API-Schlüssel eingetragen sind.
+          </div>
+          <button
+            onClick={() => {
+              loadApiCredentialsStatus();
+              setShowApiModal(true);
+            }}
+            style={{
+              background: 'var(--color-red)',
+              color: '#fff',
+              border: 'none',
+              padding: '6px 14px',
+              borderRadius: '6px',
+              cursor: 'pointer',
+              fontWeight: 700,
+              fontSize: '12px',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            🔑 Jetzt einrichten
+          </button>
+        </div>
+      )}
 
       {/* 2. Banner wenn 24/7 Bot aktiv */}
       {botIsRunning && (
@@ -928,6 +1060,230 @@ export const AutoTradingPanel: React.FC<AutoTradingPanelProps> = ({
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* API Keys Configuration Modal */}
+      {showApiModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(0, 0, 0, 0.75)',
+          backdropFilter: 'blur(4px)',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 9999,
+          padding: '20px'
+        }}>
+          <div style={{
+            background: 'var(--bg-secondary)',
+            border: '1px solid var(--border-color)',
+            borderRadius: '12px',
+            maxWidth: '520px',
+            width: '100%',
+            padding: '24px',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.6)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>🔑</span> Binance API-Schlüssel & Börsen-Setup
+              </h3>
+              <button
+                onClick={() => { setShowApiModal(false); setApiSaveMsg(null); }}
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', fontSize: '20px', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '18px', lineHeight: 1.5 }}>
+              Trage hier deine Binance-Schlüssel ein. Die Schlüssel werden sicher im persistenten Server-Speicher abgelegt und niemals in Git übertragen.
+            </p>
+
+            {maskedKey && (
+              <div style={{ background: 'rgba(0, 230, 118, 0.08)', border: '1px solid rgba(0, 230, 118, 0.25)', borderRadius: '6px', padding: '10px 14px', marginBottom: '16px', fontSize: '12px', color: 'var(--color-green)' }}>
+                <strong>Aktuell hinterlegter Key:</strong> <code>{maskedKey}</code>
+              </div>
+            )}
+
+            {apiSaveMsg && (
+              <div style={{
+                background: apiSaveMsg.type === 'success' ? 'rgba(0, 230, 118, 0.15)' : 'rgba(255, 56, 96, 0.15)',
+                border: apiSaveMsg.type === 'success' ? '1px solid var(--color-green)' : '1px solid var(--color-red)',
+                borderRadius: '6px',
+                padding: '10px 14px',
+                marginBottom: '16px',
+                fontSize: '13px',
+                color: apiSaveMsg.type === 'success' ? 'var(--color-green)' : 'var(--color-red)',
+                fontWeight: 600
+              }}>
+                {apiSaveMsg.text}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveApiCredentials}>
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
+                  Handelsmodus
+                </label>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setApiTradingMode('SPOT')}
+                    style={{
+                      flex: 1,
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      border: apiTradingMode === 'SPOT' ? '1px solid var(--color-cyan)' : '1px solid var(--border-color)',
+                      background: apiTradingMode === 'SPOT' ? 'rgba(0, 229, 255, 0.15)' : 'transparent',
+                      color: apiTradingMode === 'SPOT' ? 'var(--color-cyan)' : 'var(--text-muted)',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    SPOT (Echter Coin-Handel)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setApiTradingMode('FUTURES')}
+                    style={{
+                      flex: 1,
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      border: apiTradingMode === 'FUTURES' ? '1px solid var(--color-gold)' : '1px solid var(--border-color)',
+                      background: apiTradingMode === 'FUTURES' ? 'rgba(255, 183, 3, 0.15)' : 'transparent',
+                      color: apiTradingMode === 'FUTURES' ? 'var(--color-gold)' : 'var(--text-muted)',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    FUTURES (Mit Hebel & Shorts)
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
+                  Umgebung
+                </label>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setApiIsTestnet(true)}
+                    style={{
+                      flex: 1,
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      border: apiIsTestnet ? '1px solid var(--color-green)' : '1px solid var(--border-color)',
+                      background: apiIsTestnet ? 'rgba(0, 230, 118, 0.15)' : 'transparent',
+                      color: apiIsTestnet ? 'var(--color-green)' : 'var(--text-muted)',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    🟢 Testnet (Simulation)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setApiIsTestnet(false)}
+                    style={{
+                      flex: 1,
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      border: !apiIsTestnet ? '1px solid var(--color-red)' : '1px solid var(--border-color)',
+                      background: !apiIsTestnet ? 'rgba(255, 56, 96, 0.15)' : 'transparent',
+                      color: !apiIsTestnet ? 'var(--color-red)' : 'var(--text-muted)',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    🔴 Live (Echtgeld)
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
+                  API Key
+                </label>
+                <input
+                  type="text"
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  placeholder="Binance API Key einfügen..."
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-primary)',
+                    color: 'var(--text-main)',
+                    fontSize: '13px',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
+                  Secret Key
+                </label>
+                <input
+                  type="password"
+                  value={apiSecretInput}
+                  onChange={(e) => setApiSecretInput(e.target.value)}
+                  placeholder="Binance Secret Key einfügen..."
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-primary)',
+                    color: 'var(--text-main)',
+                    fontSize: '13px',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => { setShowApiModal(false); setApiSaveMsg(null); }}
+                  style={{
+                    padding: '10px 16px',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-color)',
+                    background: 'transparent',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    fontWeight: 600
+                  }}
+                >
+                  Abbrechen
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingApi}
+                  style={{
+                    padding: '10px 20px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    background: 'var(--color-cyan)',
+                    color: '#000',
+                    fontWeight: 800,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {isSavingApi ? 'Prüfe Verbindung...' : 'Speichern & Verbinden'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

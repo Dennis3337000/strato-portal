@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir fastapi uvicorn pydantic
 # Backend & vorkompiliertes Frontend kopieren
 COPY backend/ ./backend/
 COPY frontend/dist/ ./frontend/dist/
+COPY Binance.tx[t] ./backend/
 
 WORKDIR /app/backend
 ENV PYTHONPATH=/app/backend
