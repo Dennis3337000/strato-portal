@@ -12,21 +12,15 @@ if ([string]::IsNullOrWhiteSpace($msg)) {
     $msg = "Update Strato Portal: $(Get-Date -Format 'dd.MM.yyyy HH:mm')"
 }
 git commit -m $msg
+if ($LASTEXITCODE -ne 0) { Write-Host "Nichts zu committen oder Commit fehlgeschlagen." -ForegroundColor Yellow }
 
 Write-Host "Pushe auf GitHub ($RepoUrl)..." -ForegroundColor Cyan
-try {
-    $cred = ("protocol=https`nhost=github.com" | git credential-manager get)
-    $user = ($cred | Select-String "username=(.*)").Matches.Groups[1].Value
-    $token = ($cred | Select-String "password=(.*)").Matches.Groups[1].Value
-    if ($user -and $token) {
-        git push "https://${user}:${token}@github.com/Dennis3337000/strato-portal.git" main:main -u
-    } else {
-        git push -u origin main
-    }
-} catch {
-    git push -u origin main
-} finally {
-    git remote set-url origin $RepoUrl
+# Git Credential Manager liefert die Zugangsdaten selbst. Kein Token in der URL
+# (der waere sonst in der Prozessliste und in Fehlermeldungen sichtbar).
+git push -u origin main
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Push fehlgeschlagen (Exit-Code $LASTEXITCODE)." -ForegroundColor Red
+    exit $LASTEXITCODE
 }
 
 Write-Host "Erfolgreich auf GitHub gepusht! ($RepoUrl)" -ForegroundColor Green

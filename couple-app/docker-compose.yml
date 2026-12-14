@@ -6,7 +6,8 @@ services:
     container_name: coupleapp
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      # Nur lokal erreichbar: ohne Portal-Nginx gibt es keinen Login-Schutz
+      - "127.0.0.1:8000:8000"
     volumes:
       - coupleapp-data:/app/data
     environment:

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Anmelden – Strato Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            background: #0f172a;
+            background-image:
+                radial-gradient(circle at 15% 30%, rgba(255, 154, 158, 0.25), transparent 35%),
+                radial-gradient(circle at 85% 70%, rgba(102, 126, 234, 0.3), transparent 35%);
+            color: #e2e8f0;
+        }
+        .login-card {
+            width: 100%;
+            max-width: 380px;
+            padding: 2.25rem 2rem;
+            border-radius: 28px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+            text-align: center;
+        }
+        .lock-icon { font-size: 2.25rem; margin-bottom: 0.5rem; transition: transform 0.3s ease; }
+        .lock-icon.unlocked { transform: scale(1.2) rotate(-10deg); }
+        .lock-time { font-size: 3.25rem; font-weight: 900; letter-spacing: -2px; line-height: 1; color: #fff; }
+        .lock-date { font-size: 0.9rem; font-weight: 600; color: #94a3b8; margin: 0.35rem 0 1.75rem; }
+        form { display: flex; flex-direction: column; gap: 0.75rem; }
+        input {
+            width: 100%;
+            padding: 0.9rem 1rem;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            font: inherit;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+        input::placeholder { color: #94a3b8; }
+        input:focus { border-color: #818cf8; background: rgba(255, 255, 255, 0.12); }
+        button {
+            margin-top: 0.25rem;
+            padding: 0.9rem 1rem;
+            border: none;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            font: inherit;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.15s ease, opacity 0.2s ease;
+        }
+        button:active { transform: scale(0.98); }
+        button:disabled { opacity: 0.6; cursor: wait; }
+        .message { min-height: 1.25rem; font-size: 0.85rem; font-weight: 700; color: #f87171; }
+        .message.ok { color: #34d399; }
+        .shake { animation: shake 0.4s ease; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+        .hint { margin-top: 1.5rem; font-size: 0.75rem; color: #64748b; }
+    </style>
+</head>
+<body>
+    <main class="login-card" id="card">
+        <div id="lockIcon" class="lock-icon">🔒</div>
+        <div id="lockTime" class="lock-time">--:--</div>
+        <div id="lockDate" class="lock-date">&nbsp;</div>
+
+        <form id="loginForm" autocomplete="on">
+            <input id="username" name="username" type="text" placeholder="Benutzername"
+                   autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+            <input id="password" name="password" type="password" placeholder="Passwort"
+                   autocomplete="current-password" required>
+            <div id="message" class="message" role="alert"></div>
+            <button id="submitBtn" type="submit">Anmelden</button>
+        </form>
+
+        <p class="hint">🛡️ Zugang nur mit freigeschaltetem Konto</p>
+    </main>
+
+    <script>
+        const form = document.getElementById("loginForm");
+        const message = document.getElementById("message");
+        const submitBtn = document.getElementById("submitBtn");
+        const card = document.getElementById("card");
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById("lockTime").textContent =
+                `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+            document.getElementById("lockDate").textContent =
+                now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Nur interne Ziele erlauben (kein Open Redirect)
+        function nextTarget() {
+            const next = new URLSearchParams(location.search).get("next") || "/";
+            // Browser werten "/\evil.com" wie "//evil.com" -> Backslash und Steuerzeichen ebenfalls ablehnen
+            const safe = next.startsWith("/") && !/^\/[\/\\]/.test(next) && !/[\\\x00-\x1f]/.test(next)
+                && !next.startsWith("/login");
+            return safe ? next : "/";
+        }
+
+        // Bereits angemeldet? Direkt weiter.
+        fetch("/auth/check", { credentials: "same-origin", cache: "no-store" })
+            .then(res => { if (res.status === 204) location.replace(nextTarget()); })
+            .catch(() => {});
+
+        function showError(text) {
+            message.classList.remove("ok");
+            message.textContent = text;
+            card.classList.remove("shake");
+            void card.offsetWidth;
+            card.classList.add("shake");
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            submitBtn.disabled = true;
+            message.textContent = "";
+            try {
+                const res = await fetch("/auth/login", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        username: document.getElementById("username").value,
+                        password: document.getElementById("password").value
+                    })
+                });
+                if (res.ok) {
+                    document.getElementById("lockIcon").textContent = "🔓";
+                    document.getElementById("lockIcon").classList.add("unlocked");
+                    message.classList.add("ok");
+                    message.textContent = "Willkommen!";
+                    setTimeout(() => location.replace(nextTarget()), 350);
+                    return;
+                }
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 401) {
+                    showError("Benutzername oder Passwort falsch.");
+                    document.getElementById("password").value = "";
+                } else if (res.status === 429 || res.status === 503) {
+                    showError(data.error || "Zu viele Versuche – bitte später erneut versuchen.");
+                } else {
+                    showError(`Serverfehler (${res.status})`);
+                }
+            } catch {
+                showError("Server nicht erreichbar.");
+            }
+            submitBtn.disabled = false;
+        });
+    </script>
+</body>
+</html>

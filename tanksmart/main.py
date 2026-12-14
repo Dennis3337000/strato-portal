@@ -81,7 +81,7 @@ def get_fuel_stations(
     lat: float = Query(..., ge=47.0, le=55.5),
     lng: float = Query(..., ge=5.8, le=15.2),
     rad: float = Query(5.0, ge=1.0, le=25.0),
-    fuel_type: str = Query("diesel", regex="^(diesel|e10|e5)$"),
+    fuel_type: str = Query("diesel", pattern="^(diesel|e10|e5)$"),
     apikey: Optional[str] = None
 ):
     """Ruft Tankstellen und Echtzeit-Preise ab."""
@@ -181,6 +181,9 @@ def get_fuel_stations(
             "is_demo_key": effective_key.startswith("00000000")
         }
 
+        # Abgelaufene Eintraege entfernen, damit der Cache nicht endlos waechst
+        for k in [k for k, (t, _) in CACHE.items() if now - t >= CACHE_TTL]:
+            CACHE.pop(k, None)
         CACHE[cache_key] = (now, result)
         return result
 

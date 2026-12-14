@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -14,10 +14,11 @@ import time
 app = FastAPI(title="Couple App API")
 
 # CORS zulassen
+# Frontend und API laufen same-origin hinter dem Portal-Nginx -> keine Credentials fuer fremde Origins
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -877,6 +878,19 @@ def get_photos():
     conn.close()
     return photos
 
+def _image_ext(raw: bytes) -> Optional[str]:
+    """Bestimmt den Bildtyp anhand der Magic Bytes (nicht anhand des Headers vom Client)."""
+    if raw.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if raw[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
 @app.post("/api/photos")
 def add_photo(photo: PhotoCreate):
     conn = sqlite3.connect(DB_FILE)
@@ -888,21 +902,28 @@ def add_photo(photo: PhotoCreate):
     if photo.image_data.startswith("data:image"):
         try:
             header, encoded = photo.image_data.split(",", 1)
-            ext = "jpg"
-            if "png" in header:
-                ext = "png"
-            elif "webp" in header:
-                ext = "webp"
+            raw = base64.b64decode(encoded, validate=True)
+        except Exception:
+            conn.close()
+            raise HTTPException(status_code=400, detail="Ungueltige Bilddaten.")
+        ext = _image_ext(raw)
+        if ext is None:
+            conn.close()
+            raise HTTPException(status_code=400, detail="Nur JPG, PNG, GIF oder WEBP erlaubt.")
 
-            filename = f"photo_{int(time.time())}_{uuid.uuid4().hex[:6]}.{ext}"
-            filepath = os.path.join(UPLOADS_DIR, filename)
-            with open(filepath, "wb") as f:
-                f.write(base64.b64decode(encoded))
-
-            image_url = f"api/uploads/{filename}"
-        except Exception as e:
-            print("Fehler beim Speichern der Bilddatei auf Festplatte:", e)
-            image_url = photo.image_data
+        filename = f"photo_{int(time.time())}_{uuid.uuid4().hex[:6]}.{ext}"
+        try:
+            with open(os.path.join(UPLOADS_DIR, filename), "wb") as f:
+                f.write(raw)
+        except OSError as e:
+            conn.close()
+            # Kein Fallback mehr auf Base64 in der DB (bläht jede /api/photos-Antwort auf)
+            raise HTTPException(status_code=500, detail=f"Bild konnte nicht gespeichert werden: {e}")
+        image_url = f"api/uploads/{filename}"
+    elif not image_url.startswith(("https://", "http://")):
+        # Nur echte Bilder oder externe URLs, keine frei gewaehlten Pfade (siehe delete_photo)
+        conn.close()
+        raise HTTPException(status_code=400, detail="Ungueltige Bildquelle.")
 
     c.execute("INSERT INTO photos (title, image_data, author, likes, created_at) VALUES (?, ?, ?, 0, ?)",
               (photo.title or "", image_url, photo.author, now))
@@ -929,9 +950,10 @@ def delete_photo(photo_id: int):
     c.execute("SELECT image_data FROM photos WHERE id = ?", (photo_id,))
     row = c.fetchone()
     if row and row[0] and row[0].startswith("api/uploads/"):
-        filename = row[0].replace("api/uploads/", "")
+        # Nur Dateien direkt im Upload-Ordner loeschen (kein "../couple_data.db")
+        filename = os.path.basename(row[0][len("api/uploads/"):])
         filepath = os.path.join(UPLOADS_DIR, filename)
-        if os.path.exists(filepath):
+        if filename and os.path.isfile(filepath):
             try:
                 os.remove(filepath)
             except Exception:
@@ -1014,8 +1036,9 @@ def serve_frontend_files(file_path: str):
     if file_path.startswith("api/"):
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="API endpoint not found")
-    file = os.path.join(FRONTEND_DIR, file_path)
-    if os.path.exists(file) and os.path.isfile(file):
+    root = os.path.realpath(FRONTEND_DIR)
+    file = os.path.realpath(os.path.join(root, file_path))
+    if file.startswith(root + os.sep) and os.path.isfile(file):
         return FileResponse(file)
     index_file = os.path.join(FRONTEND_DIR, "index.html")
     if os.path.exists(index_file):

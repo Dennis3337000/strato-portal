@@ -72,32 +72,46 @@ if [ -f "$ENV_FILE" ]; then
     fi
 fi
 
-# Gatekeeper: portal.env mit Zufalls-Secret und Start-PIN anlegen, falls nicht vorhanden
+# Gatekeeper: portal.env mit Zufalls-Secret anlegen, falls nicht vorhanden
 if [ ! -f "portal.env" ]; then
-    START_PIN=$(printf "%04d" $(( $(od -An -N2 -tu2 /dev/urandom) % 10000 )))
     {
         echo "PORTAL_SECRET=$(openssl rand -hex 32)"
-        echo "PORTAL_PIN=$START_PIN"
         echo "COOKIE_SECURE=false"
     } > portal.env
     chmod 600 portal.env
-    echo "!!! Neuer Portal-PIN: $START_PIN  -- jetzt notieren (aenderbar im Portal ueber 'PIN aendern') !!!"
+    echo "portal.env mit neuem Session-Secret angelegt."
 fi
+# PIN aus dem alten Gatekeeper wird nicht mehr verwendet
+sed -i '/^PORTAL_PIN=/d' portal.env
 
 # Loesche versehentlich erzeugte CRLF-Dateien falls vorhanden
 rm -f "docker-compose.yml"*$'\r'* 2>/dev/null || true
 
 echo "=== 4. Baue und starte alle Container neu ==="
+# YTDLP_REFRESH: taeglich neues yt-dlp im Media-Downloader (sonst bleibt es im Docker-Cache veraltet)
+export YTDLP_REFRESH="$(date +%Y-%m-%d)"
 # Kein 'down' mehr: nur geaenderte Container werden ersetzt, das Portal bleibt waehrend des Builds online
-$COMPOSE up -d --build --remove-orphans
+$COMPOSE up -d --build
 
-echo "=== 5. Pruefe Nginx-Konfiguration ==="
-sleep 3
-if $COMPOSE exec -T proxy nginx -t; then
-    echo "Nginx-Konfiguration OK."
+echo "=== 5. Pruefe und aktiviere Nginx-Konfiguration ==="
+# nginx.conf ist als Einzeldatei gemountet: nach 'git pull' sieht der laufende Proxy noch die ALTE Datei.
+# Darum neue Konfiguration erst in einem Wegwerf-Container testen, dann den Proxy neu erstellen.
+if docker run --rm --network strato-net \
+        -v "$SCRIPT_DIR/nginx.conf:/etc/nginx/nginx.conf:ro" \
+        nginx:alpine nginx -t -q; then
+    $COMPOSE up -d --force-recreate --no-deps proxy
+    echo "Nginx-Konfiguration OK und aktiv."
 else
-    echo "!!! Nginx-Konfiguration fehlerhaft -- Logs: $COMPOSE logs --tail=50 proxy !!!"
+    echo "!!! Neue nginx.conf fehlerhaft -- alter Proxy laeuft unveraendert weiter. Bitte nginx.conf korrigieren. !!!"
     exit 1
+fi
+
+echo "=== 6. Pruefe Benutzerkonten ==="
+if $COMPOSE exec -T portal-auth python manage.py list | grep -q "Keine Benutzer"; then
+    echo "!!! Noch kein Benutzer angelegt -- niemand kann sich anmelden. Ersten Benutzer anlegen mit:"
+    echo "    $COMPOSE exec portal-auth python manage.py add <name>"
+else
+    $COMPOSE exec -T portal-auth python manage.py list
 fi
 
 echo "=== FERTIG! Dein Strato-Portal laeuft jetzt auf dem neuesten Stand. ==="

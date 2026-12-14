@@ -1055,9 +1055,8 @@ def execute_trade_order(payload: Dict[str, Any], request: Request) -> Dict[str, 
             if executed_qty > 0:
                 actual_spent = round(avg_price * executed_qty, 2)
         else:
-            # Fallback: Virtuelle Position anlegen falls Testnet-Netzwerk blockiert
-            avg_price = curr_price
-            executed_qty = round(actual_spent / avg_price, 5)
+            # Keine Phantom-Position buchen: deren spaeteres Schliessen wuerde echte Coins verkaufen
+            return order_res
 
         cfg = bot_engine.load_config()
         trading_mode = cfg.get("trading_mode", "SPOT").upper()
@@ -1239,19 +1238,17 @@ def get_auth_credentials() -> Dict[str, str]:
 
 
 def is_portal_session_valid(token: Optional[str]) -> bool:
-    """Prueft das von portal-auth signierte Session-Cookie ("<ablauf>.<version>.<hmac>")."""
+    """Prueft Signatur und Ablauf des von portal-auth signierten Session-Cookies
+    ("<benutzer_b64>.<ablauf>.<version>.<hmac>"). Ob der Benutzer noch existiert, prueft Nginx/portal-auth."""
     secret = os.environ.get("PORTAL_SECRET", "")
-    if not token or len(secret) < 32:
+    if not token or len(secret) < 32 or token.count(".") != 3:
         return False
-    parts = token.split(".")
-    if len(parts) != 3:
-        return False
-    exp, ver, sig = parts
-    expected = hmac.new(secret.encode(), f"{exp}.{ver}".encode(), hashlib.sha256).hexdigest()
+    payload, sig = token.rsplit(".", 1)
+    expected = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, sig):
         return False
     try:
-        return int(exp) > time.time()
+        return int(payload.split(".")[1]) > time.time()
     except ValueError:
         return False
 
@@ -1345,7 +1342,7 @@ def update_bot_config_api(payload: Dict[str, Any], request: Request) -> Dict[str
     for k, v in payload.items():
         cfg[k] = v
     bot_engine.save_config(cfg)
-    return {"success": True, "config": cfg}
+    return {"success": True, "config": bot_engine.public_config(cfg)}
 
 @app.post("/api/bot/credentials")
 def update_bot_credentials_api(payload: Dict[str, Any], request: Request) -> Dict[str, Any]:
@@ -1360,12 +1357,12 @@ def update_bot_credentials_api(payload: Dict[str, Any], request: Request) -> Dic
         raise HTTPException(status_code=400, detail="API Key und Secret duerfen nicht leer sein.")
 
     # Reihenfolge: Zuerst gewuenschte Kombination, dann automatische Fallbacks
+    # Nur der gewaehlte Testnet/Live-Modus wird probiert. Frueher fiel der Bot bei
+    # Testnet-Fehlschlag automatisch auf LIVE zurueck und handelte dann mit Echtgeld.
+    other_mode = "FUTURES" if req_mode == "SPOT" else "SPOT"
     candidates = [
         (req_mode, req_testnet),
-        ("SPOT", True),
-        ("FUTURES", True),
-        ("SPOT", False),
-        ("FUTURES", False),
+        (other_mode, req_testnet),
     ]
 
     last_error = ""

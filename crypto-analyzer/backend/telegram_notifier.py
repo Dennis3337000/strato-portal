@@ -23,9 +23,7 @@ def get_telegram_credentials() -> Dict[str, str]:
         except Exception:
             pass
 
-    # Standard-Fallback auf hinterlegte Zugangsdaten
-    token = token or "9167225226:AAGQtHgAeJ5C1vVm5QH8vdETyN28x9iPClw"
-    chat_id = chat_id or "1028882151"
+    # Kein hartkodierter Fallback mehr: Token/Chat-ID nur aus .env oder bot_config.json
 
     return {"token": token, "chat_id": chat_id}
 

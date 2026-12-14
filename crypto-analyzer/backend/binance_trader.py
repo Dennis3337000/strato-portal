@@ -53,6 +53,12 @@ def get_env_config() -> Dict[str, str]:
             except Exception:
                 pass
 
+    # Echte Umgebungsvariablen (Docker env_file) haben Vorrang vor Dateien.
+    # Im Container liegt backend/.env nicht mehr im Image (.dockerignore).
+    for k, v in os.environ.items():
+        if k.startswith(("BINANCE_", "AUTH_", "TELEGRAM_")) and v.strip() and not v.strip().startswith("DEIN_"):
+            env_vars[k] = v.strip()
+
     # Fallback: Binance.txt pruefen falls in .env keine Keys stehen
     txt_candidates = [
         os.path.join(current_dir, "..", "Binance.txt"),

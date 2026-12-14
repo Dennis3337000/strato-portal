@@ -10,60 +10,18 @@
 <body>
 
     <!-- ============================================== -->
-    <!-- IPHONE-STYLE GLASSMORPHISM PIN LOCKSCREEN -->
-    <!-- ============================================== -->
-    <div id="lockscreen" class="lockscreen-overlay">
-        <div class="lockscreen-content">
-            <div class="lock-header">
-                <div id="lockIcon" class="lock-icon">🔒</div>
-                <div id="lockTime" class="lock-time">--:--</div>
-                <div id="lockDate" class="lock-date">Lade Datum...</div>
-            </div>
-
-            <div class="pin-section">
-                <p id="pinPrompt" class="pin-prompt">Code eingeben</p>
-                <div id="pinDots" class="pin-dots">
-                    <span class="dot"></span>
-                    <span class="dot"></span>
-                    <span class="dot"></span>
-                    <span class="dot"></span>
-                </div>
-            </div>
-
-            <div class="keypad-grid">
-                <button type="button" class="key-btn" onclick="pressKey('1')">1</button>
-                <button type="button" class="key-btn" onclick="pressKey('2')">2</button>
-                <button type="button" class="key-btn" onclick="pressKey('3')">3</button>
-                <button type="button" class="key-btn" onclick="pressKey('4')">4</button>
-                <button type="button" class="key-btn" onclick="pressKey('5')">5</button>
-                <button type="button" class="key-btn" onclick="pressKey('6')">6</button>
-                <button type="button" class="key-btn" onclick="pressKey('7')">7</button>
-                <button type="button" class="key-btn" onclick="pressKey('8')">8</button>
-                <button type="button" class="key-btn" onclick="pressKey('9')">9</button>
-                <div class="key-empty"></div>
-                <button type="button" class="key-btn" onclick="pressKey('0')">0</button>
-                <button type="button" class="key-btn key-action" onclick="deleteKey()">⌫</button>
-            </div>
-
-            <div class="lock-hint">
-                <span>🛡️ Geschütztes Strato-Portal</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================================== -->
     <!-- FREIGESCHALTETES PORTAL (7 KACHELN) -->
     <!-- ============================================== -->
     <div class="portal-container" id="portalContainer">
         <div class="portal-topbar">
             <div class="auth-status-badge">
                 <span class="badge-dot"></span>
-                <span>Autorisiert</span>
+                <span id="currentUser">Angemeldet</span>
             </div>
 
             <div class="topbar-actions">
-                <button type="button" onclick="changePin()" class="btn-topbar" title="PIN-Code anpassen">⚙️ PIN ändern</button>
-                <button type="button" onclick="lockPortal()" class="btn-topbar btn-lock" title="Portal sperren">🔒 Sperren</button>
+                <button type="button" onclick="changePassword()" class="btn-topbar" title="Eigenes Passwort ändern">⚙️ Passwort ändern</button>
+                <button type="button" onclick="logout()" class="btn-topbar btn-lock" title="Abmelden">🔒 Abmelden</button>
             </div>
         </div>
 
@@ -132,188 +90,49 @@
     </div>
 
     <script>
-        // PIN-Pruefung erfolgt serverseitig (portal-auth). Das Session-Cookie ist HttpOnly
-        // und fuer JavaScript nicht lesbar; der Status wird ueber /auth/check abgefragt.
-        let currentPinInput = "";
-        let isProcessing = false;
-
-        const lockscreen = document.getElementById("lockscreen");
-        const lockIcon = document.getElementById("lockIcon");
-        const lockTime = document.getElementById("lockTime");
-        const lockDate = document.getElementById("lockDate");
-        const pinPrompt = document.getElementById("pinPrompt");
-        const pinDots = document.getElementById("pinDots");
-        const dots = document.querySelectorAll(".pin-dots .dot");
-
-        function updateClock() {
-            const now = new Date();
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            lockTime.textContent = `${hours}:${minutes}`;
-
-            const options = { weekday: 'long', day: 'numeric', month: 'long' };
-            lockDate.textContent = now.toLocaleDateString('de-DE', options);
-        }
-        setInterval(updateClock, 1000);
-        updateClock();
-
-        async function isSessionValid() {
+        // Diese Seite wird von Nginx nur nach erfolgreichem Login ausgeliefert (portal-auth).
+        async function loadUser() {
             try {
-                const res = await fetch("/auth/check", { credentials: "same-origin", cache: "no-store" });
-                return res.status === 204;
-            } catch {
-                return false;
-            }
+                const res = await fetch("/auth/me", { credentials: "same-origin", cache: "no-store" });
+                if (res.status === 401) { location.replace("/login"); return; }
+                const data = await res.json();
+                document.getElementById("currentUser").textContent = data.username;
+                document.querySelector("header h1").textContent = `Willkommen zurück, ${data.username}`;
+            } catch {}
         }
 
-        function unlockPortal(animate = true) {
-            if (animate) {
-                lockIcon.textContent = "🔓";
-                lockIcon.classList.add("unlocked");
-                pinPrompt.textContent = "Willkommen!";
-                pinPrompt.style.color = "#34d399";
-
-                setTimeout(() => {
-                    lockscreen.classList.add("hidden");
-                }, 400);
-            } else {
-                lockscreen.classList.add("hidden");
-            }
-        }
-
-        async function lockPortal() {
+        async function logout() {
             try {
                 await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
             } catch {}
-            currentPinInput = "";
-            updateDots();
-            lockIcon.textContent = "🔒";
-            lockIcon.classList.remove("unlocked");
-            pinPrompt.textContent = "Code eingeben";
-            pinPrompt.style.color = "#94a3b8";
-            lockscreen.classList.remove("hidden");
+            location.replace("/login");
         }
 
-        function updateDots() {
-            dots.forEach((dot, idx) => {
-                if (idx < currentPinInput.length) {
-                    dot.classList.add("filled");
-                    dot.classList.remove("error");
-                } else {
-                    dot.classList.remove("filled", "error");
-                }
-            });
-        }
-
-        function triggerError(message = "Falscher Code") {
-            pinPrompt.textContent = message;
-            pinPrompt.style.color = "#ef4444";
-            pinDots.classList.add("shake");
-
-            dots.forEach(d => d.classList.add("error"));
-
-            setTimeout(() => {
-                currentPinInput = "";
-                updateDots();
-                pinDots.classList.remove("shake");
-                pinPrompt.textContent = "Code eingeben";
-                pinPrompt.style.color = "#94a3b8";
-                isProcessing = false;
-            }, message === "Falscher Code" ? 600 : 2500);
-        }
-
-        async function checkPin() {
-            isProcessing = true;
+        async function changePassword() {
+            const oldPw = prompt("Aktuelles Passwort:");
+            if (!oldPw) return;
+            const newPw = prompt("Neues Passwort (mindestens 8 Zeichen):");
+            if (!newPw) return;
+            if (newPw.length < 8) { alert("Das Passwort muss mindestens 8 Zeichen lang sein."); return; }
+            if (prompt("Neues Passwort wiederholen:") !== newPw) { alert("Die Passwörter stimmen nicht überein."); return; }
             try {
-                const res = await fetch("/auth/login", {
+                const res = await fetch("/auth/change-password", {
                     method: "POST",
                     credentials: "same-origin",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ pin: currentPinInput })
-                });
-                if (res.ok) {
-                    unlockPortal(true);
-                    isProcessing = false;
-                    currentPinInput = "";
-                    return;
-                }
-                if (res.status === 429 || res.status === 503) {
-                    triggerError("Zu viele Versuche - bitte warten");
-                } else {
-                    triggerError();
-                }
-            } catch {
-                triggerError("Server nicht erreichbar");
-            }
-        }
-
-        function pressKey(num) {
-            if (isProcessing || currentPinInput.length >= 4) return;
-            currentPinInput += num;
-            updateDots();
-
-            if (currentPinInput.length === 4) {
-                checkPin();
-            }
-        }
-
-        function deleteKey() {
-            if (isProcessing || currentPinInput.length === 0) return;
-            currentPinInput = currentPinInput.slice(0, -1);
-            updateDots();
-        }
-
-        async function changePin() {
-            const oldPin = prompt("Gib deinen aktuellen PIN-Code ein:");
-            if (!oldPin) return;
-
-            const newPin = prompt("Gib deinen neuen 4-stelligen PIN-Code ein (z. B. 4821):");
-            if (!newPin || !/^\d{4}$/.test(newPin)) {
-                alert("Ungültiger PIN! Der Code muss aus genau 4 Ziffern bestehen.");
-                return;
-            }
-
-            try {
-                const res = await fetch("/auth/change-pin", {
-                    method: "POST",
-                    credentials: "same-origin",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ old_pin: oldPin, new_pin: newPin })
+                    body: JSON.stringify({ old_password: oldPw, new_password: newPw })
                 });
                 const data = await res.json().catch(() => ({}));
-                if (res.ok) {
-                    alert("✅ PIN erfolgreich geändert! Alle anderen Geräte müssen sich neu anmelden.");
-                } else {
-                    alert(data.error || "PIN konnte nicht geändert werden.");
-                }
+                alert(res.ok ? "✅ Passwort geändert. Andere Geräte wurden abgemeldet." : (data.error || "Passwort konnte nicht geändert werden."));
             } catch {
                 alert("Server nicht erreichbar.");
             }
         }
 
-        // Tastatur-Unterstuetzung (fuer PC / Laptop)
-        window.addEventListener("keydown", (e) => {
-            if (lockscreen.classList.contains("hidden")) return;
-            if (e.key >= "0" && e.key <= "9") {
-                pressKey(e.key);
-            } else if (e.key === "Backspace") {
-                deleteKey();
-            } else if (e.key === "Escape") {
-                currentPinInput = "";
-                updateDots();
-            }
-        });
-
-        // Automatische Pruefung bei Seitenaufruf
-        window.addEventListener("DOMContentLoaded", async () => {
-            localStorage.removeItem("portal_custom_pin");
-            localStorage.removeItem("portal_auth_state");
-            if (await isSessionValid()) {
-                unlockPortal(false);
-            } else {
-                lockscreen.classList.remove("hidden");
-            }
-        });
+        // Alte PIN-Reste aus dem Browser entfernen
+        localStorage.removeItem("portal_custom_pin");
+        localStorage.removeItem("portal_auth_state");
+        loadUser();
     </script>
 </body>
 </html>

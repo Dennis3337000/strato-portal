@@ -213,6 +213,14 @@ def add_bot_log(level: str, message: str, details: Optional[Dict[str, Any]] = No
     if len(BOT_LOGS) > 100:
         BOT_LOGS.pop()
 
+SECRET_CONFIG_KEYS = ("secret", "api_key", "token", "password")
+
+
+def public_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Konfiguration ohne Zugangsdaten (fuer API-Antworten an den Browser)."""
+    return {k: v for k, v in cfg.items() if not any(s in k.lower() for s in SECRET_CONFIG_KEYS)}
+
+
 def get_bot_status(price_provider_func=None) -> Dict[str, Any]:
     """Liefert den Bot-Status inklusive Live-Aktualisierung offener Positionen und bereinigtem Gesamtkapital."""
     cfg = load_config()
@@ -274,7 +282,7 @@ def get_bot_status(price_provider_func=None) -> Dict[str, Any]:
     return {
         "bot_active": cfg.get("enabled", True),
         "worker_running": BOT_RUNNING,
-        "config": cfg,
+        "config": public_config(cfg),
         "usdt_free": usdt_remaining,
         "positions_value_usdt": round(positions_value, 2),
         "total_capital_usdt": total_capital,
@@ -322,7 +330,8 @@ def get_spot_sell_quantity(symbol: str, raw_qty: float, proxies: Optional[Dict[s
                     break
 
         # Falls raw_qty groesser als real_free ist (z.B. durch Hebel-Multiplikator), nimm real_free
-        sell_qty = min(raw_qty, real_free) if (raw_qty > 0 and raw_qty <= real_free) else real_free
+        # Nie mehr verkaufen als die Position hat (sonst wird bei qty=0 der komplette Coin-Bestand verkauft)
+        sell_qty = min(max(raw_qty, 0.0), real_free)
 
         # Exakte Lot-Size Dezimalstellen gemaess verifizierter Binance Spezifikation
         sym_upper = symbol.upper()
@@ -811,7 +820,7 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                 continue
 
             # PEPEUSDT im Binance Testnet ueberspringen (hat im Testnet keine Asks im Orderbuch)
-            if sym == "PEPEUSDT" and "testnet" in binance_trader.TESTNET_BASE_URL:
+            if sym == "PEPEUSDT" and binance_trader.is_testnet_mode():
                 continue
                 
             # 3. Cooldown pruefen
@@ -1080,6 +1089,9 @@ def run_bot_loop(get_price_func, analysis_func, best_pick_func, btc_regime_func=
 def start_bot_background(get_price_func, analysis_func, best_pick_func, btc_regime_func=None, proxies: Optional[Dict[str, str]] = None):
     """Startet den Bot-Thread falls er noch nicht laeuft."""
     global BOT_THREAD, BOT_RUNNING
+    # Erst das Flag setzen: ein noch schlafender alter Thread (Stop -> Start kurz hintereinander)
+    # laeuft dann einfach weiter, statt nach dem Aufwachen zu beenden
+    BOT_RUNNING = True
     if BOT_THREAD and BOT_THREAD.is_alive():
         return
 

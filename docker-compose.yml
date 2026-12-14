@@ -18,13 +18,18 @@ services:
       - ./landing-page:/usr/share/nginx/html:ro
       - ./slot-machine:/usr/share/nginx/slot:ro
     restart: unless-stopped
+    # Nginx loest alle Upstream-Namen beim Start auf -> alle Dienste muessen vorher existieren
     depends_on:
       - portal-auth
       - couple-app
       - crypto-analyzer
+      - media-downloader
+      - qr-drop
+      - tanksmart
+      - speedtest
 
   # ==========================================
-  # 1.1 GATEKEEPER (serverseitige PIN-Pruefung)
+  # 1.1 GATEKEEPER (Benutzer-Login, siehe portal-auth/manage.py)
   # ==========================================
   portal-auth:
     build:
@@ -70,6 +75,9 @@ services:
   media-downloader:
     build:
       context: ./media-downloader
+      args:
+        # update_server.sh setzt das Datum -> yt-dlp wird taeglich aktualisiert (YouTube aendert staendig etwas)
+        YTDLP_REFRESH: ${YTDLP_REFRESH:-0}
     networks:
       - strato-net
     restart: unless-stopped
