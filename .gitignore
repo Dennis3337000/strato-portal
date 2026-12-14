@@ -14,3 +14,6 @@ couple-link/
 crypto-analyzer/backend/data/
 # Gatekeeper-Secrets
 portal.env
+# HTTPS-Zertifikate und private Schluessel (nur auf dem Server)
+ssl/
+certbot/
