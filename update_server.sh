@@ -57,11 +57,47 @@ if [ -f "crypto-analyzer/Binance.txt" ]; then
     fi
 fi
 
+# Crypto-Bot: Standard-Passwort durch Zufallspasswort ersetzen
+ENV_FILE="crypto-analyzer/backend/.env"
+if [ -f "$ENV_FILE" ]; then
+    CUR_PW=$(grep -E "^AUTH_PASSWORD=" "$ENV_FILE" | cut -d'=' -f2- | tr -d ' \r')
+    if [ -z "$CUR_PW" ] || [ "$CUR_PW" = "admin123" ]; then
+        NEW_PW=$(openssl rand -base64 18 | tr -d '/+=')
+        if grep -qE "^AUTH_PASSWORD=" "$ENV_FILE"; then
+            sed -i "s|^AUTH_PASSWORD=.*|AUTH_PASSWORD=$NEW_PW|" "$ENV_FILE"
+        else
+            echo "AUTH_PASSWORD=$NEW_PW" >> "$ENV_FILE"
+        fi
+        echo "!!! Neues Crypto-Bot Passwort (Benutzer admin): $NEW_PW  -- jetzt notieren !!!"
+    fi
+fi
+
+# Gatekeeper: portal.env mit Zufalls-Secret und Start-PIN anlegen, falls nicht vorhanden
+if [ ! -f "portal.env" ]; then
+    START_PIN=$(printf "%04d" $(( $(od -An -N2 -tu2 /dev/urandom) % 10000 )))
+    {
+        echo "PORTAL_SECRET=$(openssl rand -hex 32)"
+        echo "PORTAL_PIN=$START_PIN"
+        echo "COOKIE_SECURE=false"
+    } > portal.env
+    chmod 600 portal.env
+    echo "!!! Neuer Portal-PIN: $START_PIN  -- jetzt notieren (aenderbar im Portal ueber 'PIN aendern') !!!"
+fi
+
 # Loesche versehentlich erzeugte CRLF-Dateien falls vorhanden
 rm -f "docker-compose.yml"*$'\r'* 2>/dev/null || true
 
 echo "=== 4. Baue und starte alle Container neu ==="
-$COMPOSE down || true
-$COMPOSE up -d --build
+# Kein 'down' mehr: nur geaenderte Container werden ersetzt, das Portal bleibt waehrend des Builds online
+$COMPOSE up -d --build --remove-orphans
+
+echo "=== 5. Pruefe Nginx-Konfiguration ==="
+sleep 3
+if $COMPOSE exec -T proxy nginx -t; then
+    echo "Nginx-Konfiguration OK."
+else
+    echo "!!! Nginx-Konfiguration fehlerhaft -- Logs: $COMPOSE logs --tail=50 proxy !!!"
+    exit 1
+fi
 
 echo "=== FERTIG! Dein Strato-Portal laeuft jetzt auf dem neuesten Stand. ==="

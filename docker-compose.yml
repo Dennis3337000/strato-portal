@@ -1,5 +1,3 @@
-version: '3.8'
-
 # Ein einziges gemeinsames Netzwerk für alle deine Projekte
 networks:
   strato-net:
@@ -19,9 +17,25 @@ services:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./landing-page:/usr/share/nginx/html:ro
       - ./slot-machine:/usr/share/nginx/slot:ro
+    restart: unless-stopped
     depends_on:
+      - portal-auth
       - couple-app
       - crypto-analyzer
+
+  # ==========================================
+  # 1.1 GATEKEEPER (serverseitige PIN-Pruefung)
+  # ==========================================
+  portal-auth:
+    build:
+      context: ./portal-auth
+    networks:
+      - strato-net
+    restart: unless-stopped
+    env_file:
+      - ./portal.env
+    volumes:
+      - portal-auth-data:/data
 
   # ==========================================
   # 2. DIE COUPLE APP
@@ -46,6 +60,7 @@ services:
     restart: unless-stopped
     env_file:
       - ./crypto-analyzer/backend/.env
+      - ./portal.env
     volumes:
       - crypto-analyzer-data:/app/backend/data
 
@@ -92,6 +107,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  portal-auth-data:
   couple-app-data:
   crypto-analyzer-data:
   qr-drop-data:

@@ -9,3 +9,8 @@ couple-app/backend/data/
 couple-app/client/node_modules/
 couple-app/client/dist/
 couple-link/
+
+# Laufzeitdaten (liegen im Docker-Volume)
+crypto-analyzer/backend/data/
+# Gatekeeper-Secrets
+portal.env

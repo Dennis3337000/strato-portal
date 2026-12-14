@@ -5,6 +5,8 @@ import time
 import urllib.parse
 import threading
 import secrets
+import hmac
+import hashlib
 from typing import Dict, Any, List, Optional
 import requests
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -1012,8 +1014,9 @@ def get_trading_balance() -> Dict[str, Any]:
     return binance_trader.get_account_balance(proxies=PROXIES)
 
 @app.post("/api/trading/order")
-def execute_trade_order(payload: Dict[str, Any]) -> Dict[str, Any]:
+def execute_trade_order(payload: Dict[str, Any], request: Request) -> Dict[str, Any]:
     """Platziert eine Order im Binance Futures Testnet."""
+    verify_auth_header(request)
     symbol = payload.get("symbol", "BTCUSDT").upper().strip()
     if not symbol.endswith("USDT") and not symbol.endswith("BUSD"):
         symbol = f"{symbol}USDT"
@@ -1123,8 +1126,9 @@ def get_open_orders_list(symbol: Optional[str] = None) -> Dict[str, Any]:
     return binance_trader.get_open_orders(symbol=symbol, proxies=PROXIES)
 
 @app.delete("/api/trading/order")
-def cancel_trade_order(symbol: str, order_id: int) -> Dict[str, Any]:
+def cancel_trade_order(symbol: str, order_id: int, request: Request) -> Dict[str, Any]:
     """Storniert eine aktive Order im Testnet."""
+    verify_auth_header(request)
     return binance_trader.cancel_order(symbol=symbol, order_id=order_id, proxies=PROXIES)
 
 # --- 24/7 AUTONOMER TRADING-BOT ENGINE ---
@@ -1227,11 +1231,29 @@ def startup_event():
 ACTIVE_TOKENS: Dict[str, float] = {}
 
 def get_auth_credentials() -> Dict[str, str]:
-    """Ermittelt Benutzername und Passwort aus .env oder Umgebungsvariablen."""
+    """Ermittelt Benutzername und Passwort aus .env oder Umgebungsvariablen (kein Standard-Passwort)."""
     cfg = binance_trader.get_env_config()
     username = os.environ.get("AUTH_USERNAME") or cfg.get("AUTH_USERNAME", "admin")
-    password = os.environ.get("AUTH_PASSWORD") or cfg.get("AUTH_PASSWORD", "admin123")
+    password = os.environ.get("AUTH_PASSWORD") or cfg.get("AUTH_PASSWORD", "")
     return {"username": username, "password": password}
+
+
+def is_portal_session_valid(token: Optional[str]) -> bool:
+    """Prueft das von portal-auth signierte Session-Cookie ("<ablauf>.<version>.<hmac>")."""
+    secret = os.environ.get("PORTAL_SECRET", "")
+    if not token or len(secret) < 32:
+        return False
+    parts = token.split(".")
+    if len(parts) != 3:
+        return False
+    exp, ver, sig = parts
+    expected = hmac.new(secret.encode(), f"{exp}.{ver}".encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, sig):
+        return False
+    try:
+        return int(exp) > time.time()
+    except ValueError:
+        return False
 
 def create_session_token() -> str:
     token = secrets.token_hex(24)
@@ -1250,20 +1272,11 @@ def is_token_valid(token: Optional[str]) -> bool:
     return False
 
 def is_authorized(request: Request) -> bool:
-    """Prueft ob die Anfrage autorisiert ist (Nginx Portal, Docker-Netzwerk, Localhost oder Token)."""
-    client_host = getattr(request.client, "host", "") if request.client else ""
-    if client_host in ["127.0.0.1", "localhost", "::1"]:
-        return True
-    if client_host.startswith("172.") or client_host.startswith("10.") or client_host.startswith("192.168."):
-        return True
-    cookies = getattr(request, "cookies", {})
-    if cookies.get("portal_auth") == "strato_auth_secret_token_2026":
+    """Prueft ob die Anfrage autorisiert ist (Portal-Session-Cookie oder Bot-Login-Token)."""
+    if is_portal_session_valid(request.cookies.get("portal_session")):
         return True
     auth_header = request.headers.get("Authorization") or request.headers.get("X-Auth-Token")
-    if is_token_valid(auth_header):
-        return True
-    # Da Strato-Portal ueber Nginx geschuetzt ist, Dashboard-Anfragen erlauben
-    return True
+    return is_token_valid(auth_header)
 
 def verify_auth_header(request: Request):
     if not is_authorized(request):
@@ -1275,7 +1288,7 @@ def login_api(payload: Dict[str, Any]) -> Dict[str, Any]:
     creds = get_auth_credentials()
     user = payload.get("username", "").strip()
     pwd = payload.get("password", "").strip()
-    if user == creds["username"] and pwd == creds["password"]:
+    if creds["password"] and hmac.compare_digest(user, creds["username"]) and hmac.compare_digest(pwd, creds["password"]):
         token = create_session_token()
         return {"success": True, "token": token, "username": user}
     raise HTTPException(status_code=401, detail="Ungültiger Benutzername oder Passwort.")

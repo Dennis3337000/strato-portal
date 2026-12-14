@@ -132,11 +132,8 @@
     </div>
 
     <script>
-        const AUTH_COOKIE_NAME = "portal_auth";
-        const AUTH_COOKIE_VALUE = "strato_auth_secret_token_2026";
-        const DEFAULT_PIN = "2511"; // Heute 25.11. (Standard) oder 1234
-        const BACKUP_PINS = ["1234", "0000", "2024"];
-
+        // PIN-Pruefung erfolgt serverseitig (portal-auth). Das Session-Cookie ist HttpOnly
+        // und fuer JavaScript nicht lesbar; der Status wird ueber /auth/check abgefragt.
         let currentPinInput = "";
         let isProcessing = false;
 
@@ -147,10 +144,6 @@
         const pinPrompt = document.getElementById("pinPrompt");
         const pinDots = document.getElementById("pinDots");
         const dots = document.querySelectorAll(".pin-dots .dot");
-
-        function getSavedPin() {
-            return localStorage.getItem("portal_custom_pin") || DEFAULT_PIN;
-        }
 
         function updateClock() {
             const now = new Date();
@@ -164,24 +157,16 @@
         setInterval(updateClock, 1000);
         updateClock();
 
-        function hasAuthCookie() {
-            return document.cookie.split(';').some(c => c.trim().startsWith(`${AUTH_COOKIE_NAME}=${AUTH_COOKIE_VALUE}`));
-        }
-
-        function setAuthCookie() {
-            // 30 Tage Gueltigkeit
-            const maxAge = 60 * 60 * 24 * 30;
-            document.cookie = `${AUTH_COOKIE_NAME}=${AUTH_COOKIE_VALUE}; path=/; max-age=${maxAge}; SameSite=Lax`;
-            localStorage.setItem("portal_auth_state", "unlocked");
-        }
-
-        function removeAuthCookie() {
-            document.cookie = `${AUTH_COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax`;
-            localStorage.removeItem("portal_auth_state");
+        async function isSessionValid() {
+            try {
+                const res = await fetch("/auth/check", { credentials: "same-origin", cache: "no-store" });
+                return res.status === 204;
+            } catch {
+                return false;
+            }
         }
 
         function unlockPortal(animate = true) {
-            setAuthCookie();
             if (animate) {
                 lockIcon.textContent = "🔓";
                 lockIcon.classList.add("unlocked");
@@ -196,8 +181,10 @@
             }
         }
 
-        function lockPortal() {
-            removeAuthCookie();
+        async function lockPortal() {
+            try {
+                await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
+            } catch {}
             currentPinInput = "";
             updateDots();
             lockIcon.textContent = "🔒";
@@ -218,8 +205,8 @@
             });
         }
 
-        function triggerError() {
-            pinPrompt.textContent = "Falscher Code";
+        function triggerError(message = "Falscher Code") {
+            pinPrompt.textContent = message;
             pinPrompt.style.color = "#ef4444";
             pinDots.classList.add("shake");
 
@@ -232,17 +219,31 @@
                 pinPrompt.textContent = "Code eingeben";
                 pinPrompt.style.color = "#94a3b8";
                 isProcessing = false;
-            }, 600);
+            }, message === "Falscher Code" ? 600 : 2500);
         }
 
-        function checkPin() {
+        async function checkPin() {
             isProcessing = true;
-            const validPin = getSavedPin();
-
-            if (currentPinInput === validPin || BACKUP_PINS.includes(currentPinInput)) {
-                unlockPortal(true);
-            } else {
-                triggerError();
+            try {
+                const res = await fetch("/auth/login", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ pin: currentPinInput })
+                });
+                if (res.ok) {
+                    unlockPortal(true);
+                    isProcessing = false;
+                    currentPinInput = "";
+                    return;
+                }
+                if (res.status === 429 || res.status === 503) {
+                    triggerError("Zu viele Versuche - bitte warten");
+                } else {
+                    triggerError();
+                }
+            } catch {
+                triggerError("Server nicht erreichbar");
             }
         }
 
@@ -262,15 +263,9 @@
             updateDots();
         }
 
-        function changePin() {
+        async function changePin() {
             const oldPin = prompt("Gib deinen aktuellen PIN-Code ein:");
             if (!oldPin) return;
-
-            const validPin = getSavedPin();
-            if (oldPin !== validPin && !BACKUP_PINS.includes(oldPin)) {
-                alert("Falscher aktueller PIN-Code!");
-                return;
-            }
 
             const newPin = prompt("Gib deinen neuen 4-stelligen PIN-Code ein (z. B. 4821):");
             if (!newPin || !/^\d{4}$/.test(newPin)) {
@@ -278,8 +273,22 @@
                 return;
             }
 
-            localStorage.setItem("portal_custom_pin", newPin);
-            alert(`✅ PIN erfolgreich geändert! Dein neuer Code lautet: ${newPin}`);
+            try {
+                const res = await fetch("/auth/change-pin", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ old_pin: oldPin, new_pin: newPin })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    alert("✅ PIN erfolgreich geändert! Alle anderen Geräte müssen sich neu anmelden.");
+                } else {
+                    alert(data.error || "PIN konnte nicht geändert werden.");
+                }
+            } catch {
+                alert("Server nicht erreichbar.");
+            }
         }
 
         // Tastatur-Unterstuetzung (fuer PC / Laptop)
@@ -296,8 +305,10 @@
         });
 
         // Automatische Pruefung bei Seitenaufruf
-        window.addEventListener("DOMContentLoaded", () => {
-            if (hasAuthCookie() && localStorage.getItem("portal_auth_state") === "unlocked") {
+        window.addEventListener("DOMContentLoaded", async () => {
+            localStorage.removeItem("portal_custom_pin");
+            localStorage.removeItem("portal_auth_state");
+            if (await isSessionValid()) {
                 unlockPortal(false);
             } else {
                 lockscreen.classList.remove("hidden");
