@@ -8,3 +8,4 @@ Binance.txt
 node_modules/
 __pycache__/
 .vercel/
+backend/backtest_cache/

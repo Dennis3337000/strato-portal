@@ -176,7 +176,7 @@ export interface ActivePosition {
   id: string;
   symbol: string;
   coin: string;
-  side: 'LONG';
+  side: 'LONG' | 'SHORT';
   leverage?: number;
   margin_spent?: number;
   notional_value?: number;
@@ -203,7 +203,7 @@ export interface TradeJournalEntry {
   id: string;
   symbol: string;
   coin: string;
-  side: 'LONG';
+  side: 'LONG' | 'SHORT';
   leverage?: number;
   margin_spent?: number;
   entry_price: number;
@@ -252,6 +252,8 @@ export interface ServerBotStatus {
   is_configured?: boolean;
   trading_mode?: 'SPOT' | 'FUTURES';
   circuit_breaker_active?: boolean;
+  entry_pause_reason?: string | null;
+  profit_factor?: number | null;
   today_net_pnl?: number;
   daily_loss_limit?: number;
   last_scan_time: number;
@@ -262,4 +264,36 @@ export interface ServerBotStatus {
     message: string;
     details?: any;
   }>;
+}
+
+export interface PerformanceGroup {
+  key: string;
+  trades: number;
+  pnl_usdt: number;
+  win_rate_pct: number;
+}
+
+export interface BotPerformance {
+  total_trades: number;
+  message?: string;
+  win_rate_pct?: number;
+  net_pnl_usdt?: number;
+  total_fees_usdt?: number;
+  profit_factor?: number | null;
+  expectancy_usdt?: number;
+  avg_win_usdt?: number;
+  avg_loss_usdt?: number;
+  payoff_ratio?: number | null;
+  breakeven_win_rate_pct?: number | null;
+  max_drawdown_usdt?: number;
+  max_drawdown_pct?: number;
+  best_win_streak?: number;
+  worst_loss_streak?: number;
+  avg_hold_minutes?: number | null;
+  by_coin?: PerformanceGroup[];
+  by_exit_reason?: PerformanceGroup[];
+  by_setup?: PerformanceGroup[];
+  equity_curve?: Array<{ t: number; equity: number }>;
+  fee_pct_per_side?: number;
+  exit_mode?: string;
 }

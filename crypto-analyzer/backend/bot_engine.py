@@ -6,6 +6,7 @@ import secrets
 from typing import Dict, Any, List, Optional
 import binance_trader
 import telegram_notifier
+import trade_logic
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 CONFIG_FILE = os.path.join(DATA_DIR, "bot_config.json")
@@ -87,9 +88,11 @@ def load_config() -> Dict[str, Any]:
     with DATA_LOCK:
         try:
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+                saved = json.load(f)
+            # Neue Funktionen bekommen sichere Standardwerte, gespeicherte Werte haben Vorrang
+            return {**trade_logic.BOT_DEFAULTS, **saved}
         except Exception:
-            return {"enabled": True, "order_size_usdt": 50.0, "min_score": 80.0}
+            return {**trade_logic.BOT_DEFAULTS, "enabled": True, "order_size_usdt": 50.0, "min_score": 80.0}
 
 def save_config(cfg: Dict[str, Any]):
     ensure_data_files()
@@ -119,6 +122,23 @@ def save_positions(positions: List[Dict[str, Any]]):
     ensure_data_files()
     with DATA_LOCK:
         _atomic_write_json(POSITIONS_FILE, positions)
+
+def merge_position_updates(updated: Dict[str, Dict[str, Any]], closed_ids: List[str]):
+    """Schreibt Aenderungen einzelner Positionen, ohne parallel geschlossene/neue Positionen zu ueberschreiben.
+
+    Der Bot-Loop haelt waehrend langsamer Netzwerkaufrufe eine Kopie der Positionen. Ein manuelles
+    Schliessen oder der Panik-Knopf in der Zwischenzeit darf dadurch nicht rueckgaengig gemacht werden.
+    """
+    with DATA_LOCK:
+        current = load_positions()
+        merged = []
+        for p in current:
+            pid = p.get("id")
+            if pid in closed_ids:
+                continue
+            merged.append(updated.get(pid, p))
+        save_positions(merged)
+
 
 def load_journal() -> List[Dict[str, Any]]:
     ensure_data_files()
@@ -185,8 +205,8 @@ def append_to_journal(trade: Dict[str, Any]):
         except Exception:
             journal = []
         journal.insert(0, trade)
-        # Begrenze Journal auf letzte 200 Eintraege
-        _atomic_write_json(JOURNAL_FILE, journal[:200])
+        # Begrenze Journal auf letzte 1000 Eintraege (genug fuer belastbare Kennzahlen)
+        _atomic_write_json(JOURNAL_FILE, journal[:1000])
 
 # Globaler Zustand des Hintergrund-Workers
 BOT_THREAD: Optional[threading.Thread] = None
@@ -227,9 +247,10 @@ def get_bot_status(price_provider_func=None) -> Dict[str, Any]:
     positions = load_positions()
     journal = load_journal()
 
-    # Offene Positionen mit frischen Kursen anreichern falls price_provider uebergeben
+    # Offene Positionen mit frischen Kursen anreichern (nur Anzeige: wird NICHT gespeichert,
+    # sonst koennte ein langsamer Status-Abruf parallel geschlossene Positionen wiederbeleben)
     if price_provider_func and positions:
-        updated = False
+        fee = trade_logic.fee_pct_per_side(cfg)
         for pos in positions:
             sym = pos.get("symbol")
             if not sym:
@@ -240,17 +261,16 @@ def get_bot_status(price_provider_func=None) -> Dict[str, Any]:
                 entry_price = float(pos.get("entry_price", curr_price))
                 leverage = int(pos.get("leverage", 1))
                 margin_spent = float(pos.get("margin_spent", pos.get("quote_spent", 50.0)))
-                raw_diff = (curr_price - entry_price) / entry_price if entry_price > 0 else 0.0
-                base_roi = max(-0.35, min(0.35, raw_diff))
-                pos["unrealized_roi_pct"] = round(base_roi * 100 * leverage, 2)
-                pos["unrealized_pnl_usdt"] = round(margin_spent * base_roi * leverage, 2)
+                side = str(pos.get("side", "LONG")).upper()
+                res = trade_logic.calc_trade_pnl(side, entry_price, curr_price, margin_spent, leverage, fee)
+                pos["unrealized_roi_pct"] = res["roi_pct"]
+                pos["unrealized_pnl_usdt"] = res["pnl_usdt"]
                 peak_price = float(pos.get("peak_price", entry_price))
-                if curr_price > peak_price:
-                    pos["peak_price"] = curr_price
-                updated = True
-        if updated:
-            save_positions(positions)
-    
+                if side == "SHORT":
+                    pos["peak_price"] = min(peak_price, curr_price)
+                else:
+                    pos["peak_price"] = max(peak_price, curr_price)
+
     # Berechne Performance-Kennzahlen aus Journal
     total_trades = len(journal)
     wins = [t for t in journal if t.get("pnl_usdt", 0) > 0]
@@ -299,6 +319,9 @@ def get_bot_status(price_provider_func=None) -> Dict[str, Any]:
         "total_pnl_usdt": round(total_pnl, 2),
         "today_net_pnl": round(today_net_pnl, 2),
         "circuit_breaker_active": is_cb_active,
+        "entry_pause_reason": trade_logic.loss_streak_pause_active(journal, cfg, time.time())
+                              or trade_logic.performance_guard_pause(journal, cfg, time.time()),
+        "profit_factor": trade_logic.compute_performance(journal, initial_capital).get("profit_factor"),
         "daily_loss_limit": limit,
         "last_scan_time": LAST_SCAN_TIME,
         "recent_logs": BOT_LOGS[:15]
@@ -352,15 +375,23 @@ def get_spot_sell_quantity(symbol: str, raw_qty: float, proxies: Optional[Dict[s
     except Exception:
         return 0.0
 
-def close_active_position(pos_id: str, exit_reason: str, proxies: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
-    """Schliesst eine aktive Position sicher, augenblicklich (0ms Blockade) und 100% fehlertolerant ab."""
-    positions = load_positions()
-    pos = next((p for p in positions if p.get("id") == pos_id), None)
-    if not pos:
-        return {"success": False, "error": f"Position mit ID {pos_id} nicht gefunden."}
-        
+def close_active_position(pos_id: str, exit_reason: str, proxies: Optional[Dict[str, str]] = None,
+                          exit_price: Optional[float] = None) -> Dict[str, Any]:
+    """Schliesst eine aktive Position sicher, augenblicklich (0ms Blockade) und 100% fehlertolerant ab.
+
+    `exit_price`: aktueller Kurs aus dem Bot-Loop. Ohne Angabe wird der zuletzt gespeicherte Kurs benutzt.
+    Das Entfernen der Position ist atomar: parallele Schliess-Versuche (Bot + Dashboard) schliessen nie doppelt.
+    """
+    with DATA_LOCK:
+        positions = load_positions()
+        pos = next((p for p in positions if p.get("id") == pos_id), None)
+        if not pos:
+            return {"success": False, "error": f"Position mit ID {pos_id} nicht gefunden."}
+        save_positions([p for p in positions if p.get("id") != pos_id])
+
     symbol = pos["symbol"]
-    avg_exit_price = float(pos.get("current_price", pos.get("entry_price", 1.0)))
+    avg_exit_price = float(exit_price) if exit_price and exit_price > 0 else \
+        float(pos.get("current_price", pos.get("entry_price", 1.0)))
     executed_qty = float(pos.get("actual_qty", pos.get("qty", 0.0)))
     cfg = load_config()
     trading_mode = cfg.get("trading_mode", "SPOT").upper()
@@ -408,22 +439,13 @@ def close_active_position(pos_id: str, exit_reason: str, proxies: Optional[Dict[
     margin_spent = float(pos.get("margin_spent", pos.get("quote_spent", 50.0)))
     entry_price = float(pos.get("entry_price", avg_exit_price))
 
-    # Exakte Richtungsberechnung: Bei SHORT ist fallender Kurs Gewinn!
-    if position_side == "SHORT":
-        raw_diff = (entry_price - avg_exit_price) / entry_price if entry_price > 0 else 0.0
-    else:
-        raw_diff = (avg_exit_price - entry_price) / entry_price if entry_price > 0 else 0.0
-
-    base_diff = max(-1.0, min(10.0, raw_diff))
-
-    roi_pct = round(base_diff * 100 * (leverage if leverage > 1 else 1), 2)
-    pnl_usdt = round(margin_spent * (base_diff * (leverage if leverage > 1 else 1)), 2)
+    # Netto-PnL inklusive Gebuehren (Ein- und Ausstieg), richtungsabhaengig
+    pnl_res = trade_logic.calc_trade_pnl(position_side, entry_price, avg_exit_price, margin_spent,
+                                         leverage, trade_logic.fee_pct_per_side(cfg))
+    pnl_usdt = pnl_res["pnl_usdt"]
+    roi_pct = pnl_res["roi_pct"]
     quote_received = round(max(0.0, margin_spent + pnl_usdt), 2)
-    
-    # Position sofort aus aktiven Positionen entfernen
-    positions = [p for p in positions if p.get("id") != pos_id]
-    save_positions(positions)
-    
+
     # Trade im Journal speichern
     journal_entry = {
         "id": pos_id,
@@ -439,6 +461,8 @@ def close_active_position(pos_id: str, exit_reason: str, proxies: Optional[Dict[
         "quote_received": quote_received,
         "pnl_usdt": pnl_usdt,
         "roi_pct": roi_pct,
+        "gross_pnl_usdt": pnl_res["gross_pnl_usdt"],
+        "fees_usdt": pnl_res["fees_usdt"],
         "entered_at": pos.get("entered_at", int(time.time())),
         "closed_at": int(time.time()),
         "exit_reason": f"{exit_reason} ({leverage}x Hebel)"
@@ -495,6 +519,7 @@ def check_open_positions_lifecycle(get_current_price_func, analysis_func, proxie
         
     cfg = load_config()
     updated_positions = []
+    closed_ids: List[str] = []
     
     for pos in positions:
         pos_id = pos["id"]
@@ -502,8 +527,6 @@ def check_open_positions_lifecycle(get_current_price_func, analysis_func, proxie
         coin = pos.get("coin", sym)
         entry_price = pos["entry_price"]
         stop_loss = pos.get("stop_loss", entry_price * 0.98)
-        tp1 = pos.get("take_profit_1", entry_price * 1.03)
-        tp2 = pos.get("take_profit_2", entry_price * 1.06)
         
         try:
             curr_price = get_current_price_func(sym)
@@ -522,67 +545,36 @@ def check_open_positions_lifecycle(get_current_price_func, analysis_func, proxie
             else:
                 raw_price_gain_pct = ((curr_price - entry_price) / entry_price) * 100 if entry_price > 0 else 0.0
 
-            pos["unrealized_roi_pct"] = round(raw_price_gain_pct * leverage, 2)
-            pos["unrealized_pnl_usdt"] = round(margin_spent * (raw_price_gain_pct / 100.0) * leverage, 2)
+            _pnl = trade_logic.calc_trade_pnl(pos_side, entry_price, curr_price, margin_spent, leverage, trade_logic.fee_pct_per_side(cfg))
+            pos["unrealized_roi_pct"] = _pnl["roi_pct"]
+            pos["unrealized_pnl_usdt"] = _pnl["pnl_usdt"]
             
-            # Peak Price Tracking fuer Trailing-Profit-Stop
-            if pos_side == "SHORT":
-                best_price = float(pos.get("peak_price", entry_price))
-                if curr_price < best_price:
-                    best_price = curr_price
-                    pos["peak_price"] = best_price
-                pullback_pct = ((curr_price - best_price) / best_price) * 100 if best_price > 0 else 0.0
-            else:
-                best_price = float(pos.get("peak_price", entry_price))
-                if curr_price > best_price:
-                    best_price = curr_price
-                    pos["peak_price"] = best_price
-                pullback_pct = ((best_price - curr_price) / best_price) * 100 if best_price > 0 else 0.0
-            
-            # 1. STOP-LOSS TRIGGER (Harter Kapitalschutz)
-            is_sl_hit = (curr_price >= stop_loss) if pos_side == "SHORT" else (curr_price <= stop_loss)
-            if cfg.get("auto_stop_loss", True) and is_sl_hit:
-                add_bot_log("WARNING", f"Stop-Loss ausgeloest fuer {coin} ({pos_side}) bei ${curr_price:.2f} (SL: ${stop_loss:.2f})")
-                close_active_position(pos_id, f"Stop-Loss erreicht ({pos['unrealized_roi_pct']}%)", proxies=proxies)
+            # EXIT-ENTSCHEIDUNG (SL, TP1/TP2, Trailing, RSI-Exit, Time-Stop) - siehe trade_logic.evaluate_exit
+            rsi_val = None
+            range_p = None
+            if cfg.get("exit_mode", "adaptive") == "legacy" or cfg.get("enable_rsi_exit", True):
+                if raw_price_gain_pct >= 1.0:  # Analyse nur anfordern, wenn ein Gewinn-Exit moeglich ist
+                    try:
+                        analysis = analysis_func(sym)
+                        rsi_val = float(analysis.get("rsi_15m", 50.0))
+                        range_p = float(analysis.get("range_position_pct", 50.0))
+                    except Exception:
+                        rsi_val = None
+                        range_p = None
+
+            decision = trade_logic.evaluate_exit(pos, curr_price, cfg, time.time(), rsi=rsi_val, range_pos=range_p)
+            pos.update(decision["updates"])
+            if pos.get("tp1_reached") and decision["updates"].get("stop_loss"):
+                add_bot_log("INFO", f"TP1 erreicht fuer {coin} ({pos_side})! Stop-Loss auf Break-Even inkl. Gebuehren (${pos['stop_loss']:.4f}) angehoben.")
+            if decision["close"]:
+                is_loss = pos["unrealized_pnl_usdt"] < 0
+                add_bot_log("WARNING" if is_loss else "SUCCESS", f"{coin} ({pos_side}): {decision['reason']} @ ${curr_price}")
+                res = close_active_position(pos_id, decision["reason"], proxies=proxies, exit_price=curr_price)
+                if res.get("success"):
+                    closed_ids.append(pos_id)
                 continue
-                
-            # 2. DYNAMISCHER TRAILING-PROFIT-STOP (Gewinne sichern statt wieder herzugeben)
-            # Relevanter Basis-Kursgewinn (ohne Hebel-Multiplikator) mind. +1.5%
-            # Wenn der Kurs danach um >= 0.8% vom Bestwert zurueckfaellt -> Gewinnmitnahme
-            if raw_price_gain_pct >= 1.5 and pullback_pct >= 0.8:
-                add_bot_log("SUCCESS", f"Trailing-Profit-Stop fuer {coin} ({pos_side}): Bestwert (${best_price:.2f}), Pullback {pullback_pct:.2f}%. Gewinn gesichert!")
-                close_active_position(pos_id, f"Trailing-Profit-Stop (+{pos['unrealized_roi_pct']}%)", proxies=proxies)
-                continue
-                
-            # 3. DYNAMISCHER RSI-UEBERHITZUNGS-EXIT (Gewinnmitnahme bei Erschoepfung)
-            if raw_price_gain_pct >= 1.5:
-                try:
-                    analysis = analysis_func(sym)
-                    rsi_val = float(analysis.get("rsi_15m", 50.0))
-                    range_p = float(analysis.get("range_position_pct", 50.0))
-                    should_exit_rsi = (rsi_val >= 70.0 or range_p >= 75.0) if pos_side == "LONG" else (rsi_val <= 30.0 or range_p <= 25.0)
-                    if should_exit_rsi:
-                        add_bot_log("SUCCESS", f"Dynamischer RSI-Exit fuer {coin} ({pos_side}): RSI={rsi_val:.1f}, Range={range_p:.1f}%. Gewinn gesichert!")
-                        close_active_position(pos_id, f"RSI-Exit (+{pos['unrealized_roi_pct']}%)", proxies=proxies)
-                        continue
-                except Exception:
-                    pass
-                
-            # 4. TAKE-PROFIT 2 (Hauptziel erreicht -> Komplettverkauf mit maximalem Gewinn)
-            is_tp2_hit = (curr_price <= tp2) if pos_side == "SHORT" else (curr_price >= tp2)
-            if cfg.get("auto_take_profit", True) and is_tp2_hit:
-                add_bot_log("SUCCESS", f"Take-Profit 2 erreicht fuer {coin} ({pos_side}) bei ${curr_price:.2f} (Ziel: ${tp2:.2f})")
-                close_active_position(pos_id, f"Take-Profit 2 erreicht (+{pos['unrealized_roi_pct']}%)", proxies=proxies)
-                continue
-                
-            # 5. TAKE-PROFIT 1 (Teilziel erreicht -> Breakeven-Stop anheben fuer 100% risikofreien Trade)
-            is_tp1_hit = (curr_price <= tp1) if pos_side == "SHORT" else (curr_price >= tp1)
-            if cfg.get("break_even_on_tp1", True) and is_tp1_hit and not pos.get("tp1_reached", False):
-                pos["tp1_reached"] = True
-                new_sl = round(entry_price * 0.998, 4) if pos_side == "SHORT" else round(entry_price * 1.002, 4)
-                pos["stop_loss"] = new_sl
-                add_bot_log("INFO", f"TP1 erreicht fuer {coin} ({pos_side})! Stop-Loss auf Break-Even (${new_sl}) angehoben.")
-                
+            stop_loss = float(pos.get("stop_loss", entry_price * 0.98))
+
             # 6. SMART SCALE-IN / DIP-NACHKAUF: Nur im reinen Spot-Modus erlaubt! Im Hebel-Modus streng verboten.
             enable_dca = cfg.get("enable_smart_dca", True) and (leverage <= 1) and (cfg.get("trading_mode", "FUTURES").upper() == "SPOT")
             dca_count = int(pos.get("dca_count", 0))
@@ -693,9 +685,10 @@ def check_open_positions_lifecycle(get_current_price_func, analysis_func, proxie
                         
             updated_positions.append(pos)
         except Exception as e:
+            add_bot_log("ERROR", f"Positions-Check fuer {coin} fehlgeschlagen: {type(e).__name__}: {e}")
             updated_positions.append(pos)
-            
-    save_positions(updated_positions)
+
+    merge_position_updates({p["id"]: p for p in updated_positions}, closed_ids)
 
 LAST_CIRCUIT_BREAKER_ALERT_DAY: str = ""
 CIRCUIT_BREAKER_OVERRIDE_DAY: str = ""
@@ -747,6 +740,16 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
     if check_circuit_breaker(cfg, proxies=proxies):
         return
 
+    # 1b. Verlustserien- und Performance-Schutz (neue Einstiege pausieren, offene Positionen laufen weiter)
+    pause_reason = (trade_logic.loss_streak_pause_active(load_journal(), cfg, time.time())
+                    or trade_logic.performance_guard_pause(load_journal(), cfg, time.time()))
+    if pause_reason:
+        _now_ts = time.time()
+        if _now_ts - getattr(scan_and_open_new_trades, "_last_pause_log", 0) > 600:
+            setattr(scan_and_open_new_trades, "_last_pause_log", _now_ts)
+            add_bot_log("WARNING", f"Neue Einstiege pausiert: {pause_reason}")
+        return
+
     # 2. Sicherheitspruefung: Bitcoin-Makro-Trendwaechter
     btc_allows_longs = True
     if btc_regime_func:
@@ -796,8 +799,8 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
         opened_this_cycle = 0
         
         for candidate in candidates:
-            # Maximale Positionen erreicht?
-            if len(positions) >= max_pos:
+            # Maximale Positionen / maximale Neueinstiege pro Zyklus erreicht?
+            if len(positions) >= max_pos or opened_this_cycle >= int(cfg.get("max_new_per_cycle", 2)):
                 break
                 
             # Genuegend Guthaben fuer die naechste Order?
@@ -828,70 +831,18 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
             if recent_trade:
                 continue
                 
-            # 3. 100% SICHERHEITS-FILTER (A+ Setup Kriterien fuer maximale Trefferquote):
+            # 3. Einstiegsregeln (identisch zum Backtest, siehe trade_logic.entry_setup_type)
             cand_rsi = float(candidate.get("rsi_15m", 50.0))
-            cand_sig_label = str(candidate.get("signal_label", "")).upper()
             trading_mode = cfg.get("trading_mode", "SPOT").upper()
-            
-            # Setup-Typ A: Dip-Reversal & Akkumulation (Boden-Kauf)
-            is_dip_entry = (
-                score >= min_score and
-                signal == "BUY" and
-                range_pos <= 40.0 and
-                cand_rsi <= 50.0
-            )
-            
-            # Setup-Typ B: Breakout-Momentum (Dynamischer Ausbruch ueber Widerstand)
-            is_breakout_entry = (
-                score >= min_score and
-                signal == "BUY" and
-                "BREAKOUT" in cand_sig_label and
-                cand_rsi >= 50.0 and
-                cand_rsi <= 75.0 and
-                range_pos >= 60.0
-            )
-
-            # Setup-Typ C: Trend-Pullback Bounce (Gesunder Dip im 1h-Aufwaertstrend)
-            is_pullback_entry = (
-                score >= min_score and
-                signal == "BUY" and
-                ("PULLBACK" in cand_sig_label or "REVERSAL" in cand_sig_label) and
-                cand_rsi >= 36.0 and
-                cand_rsi <= 65.0 and
-                range_pos <= 68.0
-            )
-
-            # Setup-Typ D: Solider Buy (Score >= min_score und klares Kaufsignal)
-            is_strong_buy = (
-                score >= min_score and
-                signal == "BUY" and
-                cand_rsi <= 72.0
-            )
-            
-            # Setup-Typ E: Short Sell an Widerstand (NUR IM FUTURES-MODUS ERLAUBT!)
-            is_short_entry = (
-                trading_mode == "FUTURES" and
-                score >= min_score and
-                signal == "SELL" and
-                range_pos >= 68.0 and
-                cand_rsi >= 60.0
-            )
-            
-            # Wenn BTC faellt, ueberspringe Long-Setups
-            if not btc_allows_longs:
-                is_dip_entry = False
-                is_breakout_entry = False
-                is_pullback_entry = False
-                is_strong_buy = False
-                
-            is_valid_entry = is_dip_entry or is_breakout_entry or is_pullback_entry or is_strong_buy or is_short_entry
+            setup_type = trade_logic.entry_setup_type(candidate, cfg, btc_allows_longs=btc_allows_longs)
+            is_valid_entry = setup_type is not None
 
             if trading_mode == "SPOT" and signal == "SELL":
                 # Im Spot-Modus koennen keine Leerverkaeufe getaetigt werden
                 continue
             
             if is_valid_entry:
-                add_bot_log("INFO", f"100% A+ Setup gefunden: {coin} (Score: {score}, Signal: {candidate.get('signal_label')}, Range: {range_pos}%, RSI: {cand_rsi})")
+                add_bot_log("INFO", f"A+ Setup {setup_type} gefunden: {coin} (Score: {score}, Signal: {candidate.get('signal_label')}, Range: {range_pos}%, RSI: {cand_rsi})")
                 
                 # Kauforder ausfuehren
                 # Pro Trader Setup: Leverage & Shorts
@@ -905,11 +856,20 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                     sl_val = avg_price * 0.985
 
                 trading_mode = cfg.get("trading_mode", "SPOT").upper()
+
+                # Ordergroesse: fest oder risikobasiert (risk_per_trade_usdt), siehe trade_logic.compute_order_size
+                sl_dist_pct0 = abs((avg_price - sl_val) / avg_price) * 100 if avg_price > 0 else 2.0
+                lev0 = 1 if trading_mode == "SPOT" else calculate_ai_leverage(score, sl_dist_pct0, cfg)
+                order_size_eff = trade_logic.compute_order_size(cfg, sl_dist_pct0, lev0)
+                if usdt_free < order_size_eff:
+                    add_bot_log("INFO", f"{coin}: Guthaben (${usdt_free:.2f}) reicht nicht fuer Ordergroesse ${order_size_eff:.2f} - uebersprungen.")
+                    continue
+
                 if trading_mode == "SPOT":
                     leverage = 1
                     trade_side = "BUY"
                     position_side = "LONG"
-                    target_qty = binance_trader.format_order_quantity(sym, order_size / avg_price) if avg_price > 0 else 0.0
+                    target_qty = binance_trader.format_order_quantity(sym, order_size_eff / avg_price) if avg_price > 0 else 0.0
                     if target_qty <= 0:
                         add_bot_log("WARNING", f"Geplante Kaufmenge fuer {sym} ist nach Lot-Size-Rundung <= 0. Setup uebersprungen.")
                         continue
@@ -918,7 +878,7 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                         side="BUY",
                         order_type="MARKET",
                         quantity=target_qty,
-                        quote_order_qty=order_size,
+                        quote_order_qty=order_size_eff,
                         proxies=proxies
                     )
                 else:
@@ -928,7 +888,7 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                     position_side = "SHORT" if signal == "SELL" else "LONG"
                     binance_trader.set_leverage(sym, leverage, proxies=proxies)
                     binance_trader.set_margin_type(sym, "ISOLATED", proxies=proxies)
-                    raw_qty = (order_size * leverage) / avg_price if avg_price > 0 else 0.0
+                    raw_qty = (order_size_eff * leverage) / avg_price if avg_price > 0 else 0.0
                     target_qty = binance_trader.format_order_quantity(sym, raw_qty)
                     if target_qty <= 0:
                         add_bot_log("WARNING", f"Geplante Kaufmenge fuer {sym} ({raw_qty}) ist nach Lot-Size-Rundung <= 0. Setup uebersprungen.")
@@ -973,22 +933,12 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                     except Exception:
                         sl_val, tp1_val, tp2_val = 0.0, 0.0, 0.0
 
-                    # Saubere Trennung fuer SHORT vs LONG
+                    # Stop/TP gegen den echten Fill-Preis plausibilisieren (gemeinsame Logik mit dem Backtest)
+                    sl_val, tp1_val, tp2_val, init_risk_pct = trade_logic.build_position_levels(
+                        position_side, avg_price, sl_val, tp1_val, tp2_val)
                     if position_side == "SHORT":
-                        if sl_val <= avg_price or sl_val <= 0:
-                            sl_val = avg_price * 1.02
-                        if tp1_val >= avg_price or tp1_val <= 0:
-                            tp1_val = avg_price * 0.975
-                        if tp2_val >= tp1_val or tp2_val <= 0:
-                            tp2_val = avg_price * 0.95
                         liq_price = smart_round(avg_price * (1.0 + (0.88 / leverage)), avg_price) if leverage > 1 else smart_round(avg_price * 1.5, avg_price)
                     else:
-                        if sl_val >= avg_price or sl_val <= 0:
-                            sl_val = avg_price * 0.98
-                        if tp1_val <= avg_price:
-                            tp1_val = avg_price * 1.025
-                        if tp2_val <= tp1_val:
-                            tp2_val = avg_price * 1.055
                         liq_price = smart_round(avg_price * (1.0 - (0.88 / leverage)), avg_price) if leverage > 1 else smart_round(avg_price * 0.5, avg_price)
 
                     sl_val = smart_round(sl_val, avg_price)
@@ -1016,9 +966,12 @@ def scan_and_open_new_trades(analysis_func, best_pick_func, btc_regime_func=None
                         "take_profit_2": tp2_val,
                         "entered_at": int(time.time()),
                         "tp1_reached": False,
+                        "initial_risk_pct": init_risk_pct,
+                        "peak_price": clean_entry,
+                        "setup": setup_type,
                         "dca_count": 0,
                         "score": score,
-                        "reason": f"100% A+ Setup: {candidate.get('signal_label')} ({leverage}x Hebel, Score: {score})"
+                        "reason": f"A+ Setup {setup_type}: {candidate.get('signal_label')} ({leverage}x Hebel, Score: {score})"
                     }
                     
                     positions.append(new_pos)

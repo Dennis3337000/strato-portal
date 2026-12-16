@@ -2603,3 +2603,22 @@ body {
   color: var(--text-dim);
   font-size: 10px;
 }
+
+/* --- Performance-Tab --- */
+.perf-panel { display: flex; flex-direction: column; gap: 14px; }
+.perf-note { font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; }
+.perf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.perf-stat { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px 12px; }
+.perf-stat-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.perf-stat-value { font-family: var(--font-mono); font-size: 1.02rem; margin-top: 4px; color: var(--text-main); }
+.perf-stat-value.good, .perf-group-pnl.good { color: var(--color-green); }
+.perf-stat-value.bad, .perf-group-pnl.bad { color: var(--color-red); }
+.perf-equity { width: 100%; height: 90px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.perf-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.perf-group { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px 12px; }
+.perf-group-title { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; }
+.perf-group-row { display: flex; gap: 8px; align-items: baseline; font-size: 0.82rem; padding: 2px 0; }
+.perf-group-key { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perf-group-meta { color: var(--text-dim); font-size: 0.74rem; }
+.perf-group-pnl { font-family: var(--font-mono); min-width: 64px; text-align: right; }
+.entry-pause-banner { margin: 10px 0; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--color-gold); background: var(--color-gold-glow); color: var(--color-gold); font-size: 0.85rem; }

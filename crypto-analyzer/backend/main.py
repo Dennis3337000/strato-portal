@@ -9,6 +9,7 @@ import hmac
 import hashlib
 from typing import Dict, Any, List, Optional
 import requests
+import trade_logic
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
@@ -392,55 +393,7 @@ def get_btc_market_regime() -> Dict[str, Any]:
     try:
         klines_1h = binance_get("/fapi/v1/klines", {"symbol": "BTCUSDT", "interval": "1h", "limit": 48})
         klines_15m = binance_get("/fapi/v1/klines", {"symbol": "BTCUSDT", "interval": "15m", "limit": 20})
-
-        closes_1h = [float(k[4]) for k in klines_1h]
-        closes_15m = [float(k[4]) for k in klines_15m]
-        opens_15m = [float(k[1]) for k in klines_15m]
-
-        btc_price = closes_15m[-1]
-        btc_rsi_15m = calculate_rsi(closes_15m, 14)
-        btc_rsi_1h = calculate_rsi(closes_1h, 14)
-        btc_ema_20_1h = calculate_ema(closes_1h, 20)
-        btc_ema_50_1h = calculate_ema(closes_1h, 50)
-
-        # 1h und 4h Preisaenderung von BTC
-        change_1h_pct = ((closes_1h[-1] - closes_1h[-2]) / closes_1h[-2]) * 100 if len(closes_1h) >= 2 else 0.0
-        change_4h_pct = ((closes_1h[-1] - closes_1h[-5]) / closes_1h[-5]) * 100 if len(closes_1h) >= 5 else 0.0
-
-        # Die letzten 3 15m Kerzen pruefen (wie viele waren rot)
-        recent_15m_red = sum(1 for i in range(-3, 0) if closes_15m[i] < opens_15m[i])
-
-        is_crash_event = change_1h_pct <= -1.2 or change_4h_pct <= -2.5
-        is_downtrend = btc_price < btc_ema_20_1h and btc_price < btc_ema_50_1h
-        is_dumping = is_downtrend and (recent_15m_red >= 2 or btc_rsi_15m < 38)
-
-        allow_buys = True
-        status = "BULLISH"
-        reason = "BTC stabil / im Aufwaertstrend"
-
-        if is_crash_event:
-            allow_buys = False
-            status = "CRASH_FLUSH"
-            reason = f"BTC im Schock-Abverkauf ({change_1h_pct:.2f}% in 1h, {change_4h_pct:.2f}% in 4h) - Altcoin-Kaeufe gesperrt!"
-        elif is_dumping:
-            allow_buys = False
-            status = "BEARISH_DUMP"
-            reason = f"BTC im aktiven Abwaertstrend unter EMA20 (${btc_ema_20_1h:.0f}) & EMA50 (${btc_ema_50_1h:.0f}) mit fallendem Momentum"
-        elif is_downtrend:
-            allow_buys = True
-            status = "CONSOLIDATION_CAUTION"
-            reason = f"BTC konsolidiert unter 1h EMA20 (${btc_ema_20_1h:.0f}) - A+ Setups (Score >= 75) erlaubt"
-
-        regime_data = {
-            "btc_price": btc_price,
-            "btc_rsi_15m": round(btc_rsi_15m, 1),
-            "btc_rsi_1h": round(btc_rsi_1h, 1),
-            "change_1h_pct": round(change_1h_pct, 2),
-            "change_4h_pct": round(change_4h_pct, 2),
-            "status": status,
-            "allow_altcoin_buys": allow_buys,
-            "reason": reason
-        }
+        regime_data = compute_btc_regime(klines_1h, klines_15m)
         BTC_REGIME_CACHE = {"timestamp": now, "data": regime_data}
         return regime_data
     except Exception as e:
@@ -450,6 +403,59 @@ def get_btc_market_regime() -> Dict[str, Any]:
             "allow_altcoin_buys": True,
             "reason": f"BTC Regime Check Fallback: {str(e)}"
         }
+
+
+def compute_btc_regime(klines_1h: List[Any], klines_15m: List[Any]) -> Dict[str, Any]:
+    """Reine Berechnung des BTC-Marktregimes aus Kerzen (ohne Netzwerk, auch fuer den Backtest)."""
+    closes_1h = [float(k[4]) for k in klines_1h]
+    closes_15m = [float(k[4]) for k in klines_15m]
+    opens_15m = [float(k[1]) for k in klines_15m]
+
+    btc_price = closes_15m[-1]
+    btc_rsi_15m = calculate_rsi(closes_15m, 14)
+    btc_rsi_1h = calculate_rsi(closes_1h, 14)
+    btc_ema_20_1h = calculate_ema(closes_1h, 20)
+    btc_ema_50_1h = calculate_ema(closes_1h, 50)
+
+    # 1h und 4h Preisaenderung von BTC
+    change_1h_pct = ((closes_1h[-1] - closes_1h[-2]) / closes_1h[-2]) * 100 if len(closes_1h) >= 2 else 0.0
+    change_4h_pct = ((closes_1h[-1] - closes_1h[-5]) / closes_1h[-5]) * 100 if len(closes_1h) >= 5 else 0.0
+
+    # Die letzten 3 15m Kerzen pruefen (wie viele waren rot)
+    recent_15m_red = sum(1 for i in range(-3, 0) if closes_15m[i] < opens_15m[i])
+
+    is_crash_event = change_1h_pct <= -1.2 or change_4h_pct <= -2.5
+    is_downtrend = btc_price < btc_ema_20_1h and btc_price < btc_ema_50_1h
+    is_dumping = is_downtrend and (recent_15m_red >= 2 or btc_rsi_15m < 38)
+
+    allow_buys = True
+    status = "BULLISH"
+    reason = "BTC stabil / im Aufwaertstrend"
+
+    if is_crash_event:
+        allow_buys = False
+        status = "CRASH_FLUSH"
+        reason = f"BTC im Schock-Abverkauf ({change_1h_pct:.2f}% in 1h, {change_4h_pct:.2f}% in 4h) - Altcoin-Kaeufe gesperrt!"
+    elif is_dumping:
+        allow_buys = False
+        status = "BEARISH_DUMP"
+        reason = f"BTC im aktiven Abwaertstrend unter EMA20 (${btc_ema_20_1h:.0f}) & EMA50 (${btc_ema_50_1h:.0f}) mit fallendem Momentum"
+    elif is_downtrend:
+        allow_buys = True
+        status = "CONSOLIDATION_CAUTION"
+        reason = f"BTC konsolidiert unter 1h EMA20 (${btc_ema_20_1h:.0f}) - A+ Setups (Score >= 75) erlaubt"
+
+    regime_data = {
+        "btc_price": btc_price,
+        "btc_rsi_15m": round(btc_rsi_15m, 1),
+        "btc_rsi_1h": round(btc_rsi_1h, 1),
+        "change_1h_pct": round(change_1h_pct, 2),
+        "change_4h_pct": round(change_4h_pct, 2),
+        "status": status,
+        "allow_altcoin_buys": allow_buys,
+        "reason": reason
+    }
+    return regime_data
 
 @app.get("/api/market/btc-regime")
 def get_btc_regime_api() -> Dict[str, Any]:
@@ -598,11 +604,14 @@ def get_trading_analysis(symbol: str = "BTCUSDT") -> Dict[str, Any]:
     if not sym.endswith("USDT") and not sym.endswith("BUSD"):
         sym = f"{sym}USDT"
         
-    # Klines fuer Indikatorberechnung (15m fuer Momentum, 1h fuer Trend)
     # Klines fuer Indikatorberechnung (15m fuer Momentum & Setup, 1h fuer Makro-Trend)
     klines_15m = binance_get("/fapi/v1/klines", {"symbol": sym, "interval": "15m", "limit": 45})
     klines_1h = binance_get("/fapi/v1/klines", {"symbol": sym, "interval": "1h", "limit": 50})
-    
+    return compute_trading_analysis(sym, klines_15m, klines_1h, get_btc_market_regime())
+
+
+def compute_trading_analysis(sym: str, klines_15m: List[Any], klines_1h: List[Any], btc_regime: Dict[str, Any]) -> Dict[str, Any]:
+    """Reine Signalberechnung aus Kerzen (ohne Netzwerk). Wird vom Live-Endpunkt und vom Backtest genutzt."""
     opens_15m = [float(k[1]) for k in klines_15m]
     highs_15m = [float(k[2]) for k in klines_15m]
     lows_15m = [float(k[3]) for k in klines_15m]
@@ -686,8 +695,7 @@ def get_trading_analysis(symbol: str = "BTCUSDT") -> Dict[str, Any]:
     confidence = "7/10"
     rationale = f"Kurs konsolidiert in der Range-Mitte ({range_position_pct}%). Warten auf klares Reversal-Setup."
 
-    # Pruefe uebergeordneten BTC-Trend
-    btc_regime = get_btc_market_regime()
+    # Pruefe uebergeordneten BTC-Trend (btc_regime wird uebergeben)
     btc_ok = btc_regime.get("allow_altcoin_buys", True) or sym == "BTCUSDT"
 
     # Multi-Indikator Bestaetigungen
@@ -884,66 +892,9 @@ def get_best_buy_pick() -> Dict[str, Any]:
             ticker = binance_get("/fapi/v1/ticker/24hr", {"symbol": sym})
             price_24h_pct = float(ticker["priceChangePercent"])
 
-            indicators = analysis.get("indicators", {})
-            trend_data = indicators.get("trend_1h", {})
-            vol_data = indicators.get("vol_analysis", {})
-            candle_data = indicators.get("candle_pattern", {})
-            macd_data = indicators.get("macd", {})
-            div_data = indicators.get("rsi_div", {})
-
-            score = 30.0
-            reasons = []
             rsi = analysis["rsi_15m"]
-            range_pos = analysis.get("range_position_pct", 50.0)
-            signal = analysis["signal"]
             setup = analysis.get("trade_setup", {})
-
-            # 6-Faktor Konfluenz-Scoring
-            if signal == "BUY":
-                score += 20.0
-                reasons.append(f"Long-Signal: {analysis['signal_label']}")
-                if trend_data.get("regime") in ["BULLISH_UPTREND", "PULLBACK_SUPPORT"]:
-                    score += 15.0
-                    reasons.append(f"1h-Trend intakt ({trend_data.get('label')})")
-                if candle_data.get("is_bullish"):
-                    score += 12.0
-                    reasons.append(f"Reversal-Kerze ({candle_data.get('label')})")
-                if vol_data.get("buyer_ratio", 50) >= 52.0 or vol_data.get("is_surge"):
-                    score += 10.0
-                    reasons.append(f"Kaeufer dominieren ({vol_data.get('buyer_ratio')}%)")
-                if macd_data.get("status") in ["BULLISH", "BULLISH_CROSS"]:
-                    score += 8.0
-                    reasons.append("MACD bullisch")
-                if div_data.get("has_bullish_div"):
-                    score += 15.0
-                    reasons.append("Smart Money RSI-Divergenz")
-            elif signal == "SELL":
-                score += 20.0
-                reasons.append(f"Short-Signal: {analysis['signal_label']}")
-                if trend_data.get("regime") == "BEARISH_DOWNTREND":
-                    score += 15.0
-                    reasons.append("1h-Abwaertstrend bestaetigt")
-                if candle_data.get("pattern") == "BEARISH_REJECTION":
-                    score += 12.0
-                    reasons.append(f"Rejection-Kerze ({candle_data.get('label')})")
-                if vol_data.get("buyer_ratio", 50) < 45.0:
-                    score += 10.0
-                    reasons.append(f"Verkaeufer dominieren ({100 - vol_data.get('buyer_ratio', 50):.0f}%)")
-                if macd_data.get("status") in ["BEARISH", "BEARISH_CROSS"]:
-                    score += 8.0
-                    reasons.append("MACD baerisch")
-            else:
-                score -= 15.0
-                reasons.append("Kein klares Signal (Warten)")
-
-            # CRV Bonus
-            sl_pct = float(setup.get("stop_loss_pct", 1.5))
-            tp2_pct = float(setup.get("take_profit_2_pct", 3.0))
-            if sl_pct > 0 and (tp2_pct / sl_pct) >= 2.0:
-                score += 10.0
-                reasons.append(f"Solides CRV ({setup.get('crv', '')})")
-
-            final_score = max(5.0, min(99.0, round(score, 1)))
+            final_score, reasons = trade_logic.score_analysis(analysis)
 
             evaluated_coins.append({
                 "symbol": sym,
@@ -956,6 +907,7 @@ def get_best_buy_pick() -> Dict[str, Any]:
                 "signal": analysis["signal"],
                 "signal_label": analysis["signal_label"],
                 "rsi_15m": rsi,
+                "trend_regime": analysis.get("indicators", {}).get("trend_1h", {}).get("regime"),
                 "entry_zone": setup["entry_zone"],
                 "buy_range_min": analysis.get("buy_range_min"),
                 "buy_range_max": analysis.get("buy_range_max"),
@@ -1422,6 +1374,15 @@ def close_bot_position_api(payload: Dict[str, Any], request: Request) -> Dict[st
 def get_bot_journal_api() -> List[Dict[str, Any]]:
     """Liefert die vollstaendige Historie aller abgeschlossenen Trades."""
     return bot_engine.load_journal()
+
+@app.get("/api/bot/performance")
+def get_bot_performance_api() -> Dict[str, Any]:
+    """Profi-Kennzahlen aus dem Journal: Profit-Faktor, Erwartungswert, Drawdown, Serien, Aufschluesselung."""
+    cfg = bot_engine.load_config()
+    perf = trade_logic.compute_performance(bot_engine.load_journal(), float(cfg.get("initial_capital", 10000.0)))
+    perf["fee_pct_per_side"] = trade_logic.fee_pct_per_side(cfg)
+    perf["exit_mode"] = cfg.get("exit_mode", "adaptive")
+    return perf
 
 @app.post("/api/bot/journal/reset")
 def reset_bot_journal_api(request: Request) -> Dict[str, Any]:

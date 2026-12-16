@@ -52,3 +52,27 @@ Oder manuell in separaten Fenstern:
    .\start.ps1
    ```
    Anschliessend Browser unter `http://localhost:5174` aufrufen.
+
+## Auto-Trading-Bot: Messen statt Raten
+
+Die Handelslogik (Einstiegsregeln, Exits, Gebuehren, Kennzahlen) liegt in `backend/trade_logic.py` und wird
+von Live-Bot **und** Backtest identisch benutzt.
+
+```bash
+cd backend
+python backtest.py --days 90                      # alte vs. neue Exits, Spot, 0.1 % Gebuehr
+python backtest.py --days 60 --mode FUTURES       # mit Hebel und Shorts
+python backtest.py --days 150 --variants legacy,adaptive --min-score 85
+python -m unittest discover -s tests              # Unit- und Integrationstests (ohne Netzwerk)
+```
+
+Wichtig beim Lesen der Ergebnisse:
+- **Profit-Faktor (PF) > 1** und positiver Erwartungswert pro Trade sind das Ziel. Darunter verliert die Strategie auf Dauer.
+- **1. / 2. Haelfte** zeigen, ob ein Ergebnis stabil ist. Brechen die Zahlen in der 2. Haelfte ein, ist die Strategie vom Marktumfeld abhaengig.
+- Backtests sind keine Garantie (begrenzte Daten, Ueberanpassung moeglich). Erst wenn mehrere Zeitraeume PF > 1 zeigen, ueber Echtgeld nachdenken.
+
+Neue Config-Schluessel (Standardwerte in `BOT_DEFAULTS`, ueber `/api/bot/config` aenderbar): `exit_mode` (`adaptive`/`legacy`),
+`trail_activation_r`, `trail_giveback_r`, `max_hold_hours`, `require_1h_uptrend`, `max_new_per_cycle`,
+`max_consecutive_losses`, `loss_streak_pause_minutes`, `guard_window_trades`, `guard_min_profit_factor`,
+`guard_pause_hours`, `risk_per_trade_usdt`, `max_order_size_usdt`, `fee_pct_per_side`.
+Dashboard: Tab **Performance** (`/api/bot/performance`) zeigt Profit-Faktor, Erwartungswert, Drawdown, Serien und Aufschluesselungen.

@@ -15,6 +15,7 @@ import {
   saveBotCredentials,
   getBotCredentials
 } from '../binanceService';
+import { PerformancePanel } from './PerformancePanel';
 
 interface AutoTradingPanelProps {
   selectedSymbol: string;
@@ -43,7 +44,7 @@ export const AutoTradingPanel: React.FC<AutoTradingPanelProps> = ({
   const [isExecuting, setIsExecuting] = useState<boolean>(false);
   const [isClosingId, setIsClosingId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
-  const [activeTab, setActiveTab] = useState<'positions' | 'journal' | 'logs' | 'playbook'>('positions');
+  const [activeTab, setActiveTab] = useState<'positions' | 'journal' | 'performance' | 'logs' | 'playbook'>('positions');
   const [isResettingJournal, setIsResettingJournal] = useState<boolean>(false);
   const [isEmergencyStopping, setIsEmergencyStopping] = useState<boolean>(false);
   const [isTestingTelegram, setIsTestingTelegram] = useState<boolean>(false);
@@ -780,6 +781,12 @@ export const AutoTradingPanel: React.FC<AutoTradingPanelProps> = ({
           📜 Trade-Journal ({journal.length})
         </button>
         <button
+          onClick={() => setActiveTab('performance')}
+          className={`bot-tab-btn ${activeTab === 'performance' ? 'active' : ''}`}
+        >
+          📊 Performance
+        </button>
+        <button
           onClick={() => setActiveTab('logs')}
           className={`bot-tab-btn ${activeTab === 'logs' ? 'active' : ''}`}
         >
@@ -792,6 +799,12 @@ export const AutoTradingPanel: React.FC<AutoTradingPanelProps> = ({
           📖 KI-Marktanleitung (Kauf & Dynamischer Verkauf)
         </button>
       </div>
+
+      {localServerBot?.entry_pause_reason && (
+        <div className="entry-pause-banner">⏸ Neue Einstiege pausiert: {localServerBot.entry_pause_reason}</div>
+      )}
+
+      {activeTab === 'performance' && <PerformancePanel />}
 
       {/* Tab 1: Aktive offene Positionen */}
       {activeTab === 'positions' && (

@@ -1,4 +1,4 @@
-import { CoinItem, MarketData, TradingAnalysis, KlineData, BestPick, BestPickResponse, BotStatus, TradeExecution, ActivePosition, TradeJournalEntry, ServerBotStatus } from './types';
+import { CoinItem, MarketData, TradingAnalysis, KlineData, BestPick, BestPickResponse, BotStatus, TradeExecution, ActivePosition, TradeJournalEntry, ServerBotStatus, BotPerformance } from './types';
 
 export const COINS_CATALOG: CoinItem[] = [
   { symbol: 'BTCUSDT', coin: 'BTC', name: 'Bitcoin', category: 'Layer 1 / Store of Value' },
@@ -777,6 +777,16 @@ export async function getServerBotJournal(): Promise<TradeJournalEntry[]> {
     return await res.json();
   } catch {
     return [];
+  }
+}
+
+export async function getServerBotPerformance(): Promise<BotPerformance | null> {
+  try {
+    const res = await apiFetch('/api/bot/performance');
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
   }
 }
 
