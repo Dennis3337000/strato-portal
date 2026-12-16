@@ -4,7 +4,6 @@ import json
 import time
 import urllib.parse
 import threading
-import secrets
 import hmac
 import hashlib
 from typing import Dict, Any, List, Optional
@@ -1179,14 +1178,13 @@ def startup_event():
         proxies=PROXIES
     )
 
-ACTIVE_TOKENS: Dict[str, float] = {}
-
-def get_auth_credentials() -> Dict[str, str]:
-    """Ermittelt Benutzername und Passwort aus .env oder Umgebungsvariablen (kein Standard-Passwort)."""
-    cfg = binance_trader.get_env_config()
-    username = os.environ.get("AUTH_USERNAME") or cfg.get("AUTH_USERNAME", "admin")
-    password = os.environ.get("AUTH_PASSWORD") or cfg.get("AUTH_PASSWORD", "")
-    return {"username": username, "password": password}
+# --- ZUGRIFFSSCHUTZ ---
+# Der Bot hat KEIN eigenes Login mehr. Erreichbar ist er nur ueber das Portal: Nginx prueft vor jeder Bot-Route
+# (auth_request) das Portal-Login. Zusaetzlich verlangen die schreibenden Endpunkte hier das von portal-auth
+# signierte Session-Cookie (zweite Schutzschicht, falls Nginx jemals falsch konfiguriert wird).
+# Lokale Entwicklung (uvicorn direkt auf dem eigenen Rechner): BOT_AUTH_DISABLED=true erlaubt schreibende Aufrufe
+# NUR von localhost (127.0.0.1 / ::1), nie aus dem Netzwerk und nie ueber den Nginx-Proxy.
+LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
 
 def is_portal_session_valid(token: Optional[str]) -> bool:
@@ -1204,60 +1202,26 @@ def is_portal_session_valid(token: Optional[str]) -> bool:
     except ValueError:
         return False
 
-def create_session_token() -> str:
-    token = secrets.token_hex(24)
-    ACTIVE_TOKENS[token] = time.time() + (30 * 86400)  # 30 Tage gueltig
-    return token
 
-def is_token_valid(token: Optional[str]) -> bool:
-    if not token:
+def is_local_dev_bypass(request: Request) -> bool:
+    """True nur bei BOT_AUTH_DISABLED=true UND direktem Zugriff von localhost (ohne Proxy-Header)."""
+    if os.environ.get("BOT_AUTH_DISABLED", "").strip().lower() != "true":
         return False
-    clean = token.replace("Bearer ", "").strip()
-    if clean in ACTIVE_TOKENS:
-        if time.time() < ACTIVE_TOKENS[clean]:
-            return True
-        else:
-            ACTIVE_TOKENS.pop(clean, None)
-    return False
+    client_host = request.client.host if request.client else ""
+    forwarded = request.headers.get("X-Forwarded-For") or request.headers.get("X-Real-IP")
+    return client_host in LOOPBACK_HOSTS and not forwarded
+
 
 def is_authorized(request: Request) -> bool:
-    """Prueft ob die Anfrage autorisiert ist (Portal-Session-Cookie oder Bot-Login-Token)."""
+    """Gueltige Portal-Session (Cookie) oder lokaler Entwicklungs-Bypass."""
     if is_portal_session_valid(request.cookies.get("portal_session")):
         return True
-    auth_header = request.headers.get("Authorization") or request.headers.get("X-Auth-Token")
-    return is_token_valid(auth_header)
+    return is_local_dev_bypass(request)
+
 
 def verify_auth_header(request: Request):
     if not is_authorized(request):
-        raise HTTPException(status_code=401, detail="Nicht autorisiert. Bitte im Dashboard einloggen.")
-
-@app.post("/api/auth/login")
-def login_api(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Prueft Login-Daten und gibt ein gueltiges Session-Token zurueck."""
-    creds = get_auth_credentials()
-    user = payload.get("username", "").strip()
-    pwd = payload.get("password", "").strip()
-    if creds["password"] and hmac.compare_digest(user, creds["username"]) and hmac.compare_digest(pwd, creds["password"]):
-        token = create_session_token()
-        return {"success": True, "token": token, "username": user}
-    raise HTTPException(status_code=401, detail="Ungültiger Benutzername oder Passwort.")
-
-@app.get("/api/auth/verify")
-def verify_api(request: Request) -> Dict[str, Any]:
-    """Prueft ob das uebergebene Session-Token noch gueltig ist."""
-    auth_header = request.headers.get("Authorization") or request.headers.get("X-Auth-Token")
-    if is_token_valid(auth_header):
-        return {"authenticated": True, "username": get_auth_credentials()["username"]}
-    return {"authenticated": False}
-
-@app.post("/api/auth/logout")
-def logout_api(request: Request) -> Dict[str, Any]:
-    """Loggt den aktuellen Benutzer aus und entwertet das Token."""
-    auth_header = request.headers.get("Authorization") or request.headers.get("X-Auth-Token")
-    if auth_header:
-        clean = auth_header.replace("Bearer ", "").strip()
-        ACTIVE_TOKENS.pop(clean, None)
-    return {"success": True}
+        raise HTTPException(status_code=401, detail="Nicht autorisiert. Bitte im Portal neu anmelden.")
 
 @app.get("/api/bot/status")
 def get_bot_status_api() -> Dict[str, Any]:

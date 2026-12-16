@@ -19,31 +19,36 @@ const BINANCE_BASE = 'https://api.binance.com/api/v3';
 const CACHE = new Map<string, { timestamp: number; data: any }>();
 const CACHE_TTL = 8000; // 8 Sekunden Cache
 
-export function getAuthToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('crypto_auth_token');
+// Der Bot hat kein eigenes Login mehr: Zugriff regelt das Portal-Login (Session-Cookie, wird vom Browser
+// automatisch mitgeschickt). Ein altes Bot-Token aus frueheren Versionen wird einmalig entfernt.
+if (typeof window !== 'undefined') {
+  try {
+    localStorage.removeItem('crypto_auth_token');
+  } catch {}
 }
 
-export function setAuthToken(token: string | null) {
-  if (typeof window === 'undefined') return;
-  if (token) localStorage.setItem('crypto_auth_token', token);
-  else localStorage.removeItem('crypto_auth_token');
+let redirectingToLogin = false;
+
+/** Portal-Session abgelaufen (401 von Nginx/Backend): zur Portal-Anmeldung und danach zurueck zum Bot. */
+function handleSessionExpired() {
+  if (typeof window === 'undefined' || redirectingToLogin) return;
+  // Nur im Portal (Pfad /crypto/...), nicht bei lokaler Entwicklung ohne Portal
+  if (!window.location.pathname.startsWith('/crypto')) return;
+  redirectingToLogin = true;
+  window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
 }
 
 async function apiFetch(endpoint: string, init?: RequestInit, timeoutMs = 7000): Promise<Response> {
-  const token = getAuthToken();
   const headers = new Headers(init?.headers || {});
-  if (token && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  const customInit = { ...init, headers, signal: controller.signal };
+  const customInit: RequestInit = { ...init, headers, signal: controller.signal, credentials: 'same-origin' };
 
   try {
     const res = await fetch(endpoint, customInit);
     clearTimeout(timeoutId);
+    if (res.status === 401) handleSessionExpired();
     return res;
   } catch (err: any) {
     clearTimeout(timeoutId);
@@ -61,44 +66,6 @@ async function apiFetch(endpoint: string, init?: RequestInit, timeoutMs = 7000):
     }
     throw err;
   }
-}
-
-export async function loginUser(username: string, password: string): Promise<{ success: boolean; token?: string; error?: string }> {
-  try {
-    const res = await apiFetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password })
-    });
-    const data = await res.json();
-    if (res.ok && data.success && data.token) {
-      setAuthToken(data.token);
-      return { success: true, token: data.token };
-    }
-    return { success: false, error: data.detail || data.error || 'Ungültige Anmeldedaten.' };
-  } catch (e: any) {
-    return { success: false, error: e.message || 'Verbindungsfehler zum Server.' };
-  }
-}
-
-export async function verifyAuth(): Promise<boolean> {
-  const token = getAuthToken();
-  if (!token) return false;
-  try {
-    const res = await apiFetch('/api/auth/verify');
-    if (!res.ok) return false;
-    const data = await res.json();
-    return Boolean(data.authenticated);
-  } catch {
-    return false;
-  }
-}
-
-export async function logoutUser(): Promise<void> {
-  try {
-    await apiFetch('/api/auth/logout', { method: 'POST' });
-  } catch {}
-  setAuthToken(null);
 }
 
 async function binanceGet(endpoint: string, params: Record<string, string | number> = {}): Promise<any> {

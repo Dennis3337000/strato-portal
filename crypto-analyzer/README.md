@@ -76,3 +76,13 @@ Neue Config-Schluessel (Standardwerte in `BOT_DEFAULTS`, ueber `/api/bot/config`
 `max_consecutive_losses`, `loss_streak_pause_minutes`, `guard_window_trades`, `guard_min_profit_factor`,
 `guard_pause_hours`, `risk_per_trade_usdt`, `max_order_size_usdt`, `fee_pct_per_side`.
 Dashboard: Tab **Performance** (`/api/bot/performance`) zeigt Profit-Faktor, Erwartungswert, Drawdown, Serien und Aufschluesselungen.
+
+## Zugriff (kein eigenes Bot-Login)
+
+Der Bot fragt keine eigenen Zugangsdaten mehr ab. Geschuetzt ist er ueber das **Portal-Login**:
+- Nginx prueft vor `/crypto/` und allen Bot-APIs (`/api/bot`, `/api/trading`, ...) die Portal-Session (`auth_request`).
+- Zusaetzlich verlangen die schreibenden Endpunkte (Bot an/aus, Config, Panik-Knopf, API-Keys, Orders) im Backend das
+  vom Portal signierte Session-Cookie. Laeuft die Session ab (30 Tage), leitet das Dashboard zur Portal-Anmeldung um.
+- Lokale Entwicklung (`backend/start.ps1`): `BOT_AUTH_DISABLED=true` erlaubt schreibende Aufrufe **nur von localhost**
+  (nicht aus dem Netzwerk, nicht ueber den Proxy).
+- Eigenstaendige Deployments ohne Portal (z.B. Render) haben damit keine Schreibrechte mehr - sie schlagen geschlossen fehl.

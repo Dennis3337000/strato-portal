@@ -63,20 +63,7 @@ if [ -f "crypto-analyzer/Binance.txt" ]; then
     fi
 fi
 
-# Crypto-Bot: Standard-Passwort durch Zufallspasswort ersetzen
-ENV_FILE="crypto-analyzer/backend/.env"
-if [ -f "$ENV_FILE" ]; then
-    CUR_PW=$(grep -E "^AUTH_PASSWORD=" "$ENV_FILE" | cut -d'=' -f2- | tr -d ' \r')
-    if [ -z "$CUR_PW" ] || [ "$CUR_PW" = "admin123" ]; then
-        NEW_PW=$(openssl rand -base64 18 | tr -d '/+=')
-        if grep -qE "^AUTH_PASSWORD=" "$ENV_FILE"; then
-            sed -i "s|^AUTH_PASSWORD=.*|AUTH_PASSWORD=$NEW_PW|" "$ENV_FILE"
-        else
-            echo "AUTH_PASSWORD=$NEW_PW" >> "$ENV_FILE"
-        fi
-        echo "!!! Neues Crypto-Bot Passwort (Benutzer admin): $NEW_PW  -- jetzt notieren !!!"
-    fi
-fi
+# Crypto-Bot: kein eigenes Login mehr (Zugriff nur ueber das Portal-Login, siehe nginx.conf)
 
 # Gatekeeper: portal.env mit Zufalls-Secret anlegen, falls nicht vorhanden
 if [ ! -f "portal.env" ]; then
