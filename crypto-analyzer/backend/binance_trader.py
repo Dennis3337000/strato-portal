@@ -12,10 +12,20 @@ SPOT_MAINNET_BASE_URL = "https://api.binance.com"
 FUTURES_TESTNET_BASE_URL = "https://testnet.binancefuture.com"
 FUTURES_MAINNET_BASE_URL = "https://fapi.binance.com"
 
+def _data_cfg_path() -> str:
+    """Pfad der persistenten Bot-Config (Docker-Volume). Hier landen auch die im Dashboard gespeicherten API-Keys."""
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bot_config.json")
+
+
+def _usable(value: Any) -> str:
+    """Echten Wert zurueckgeben; leere Werte und Platzhalter (DEIN_...) gelten als nicht gesetzt."""
+    v = str(value or "").strip()
+    return "" if not v or v.upper().startswith("DEIN_") else v
+
+
 def get_trading_mode() -> str:
     """Ermittelt den aktuellen Handelsmodus (SPOT oder FUTURES)."""
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    cfg_path = os.path.join(current_dir, "data", "bot_config.json")
+    cfg_path = _data_cfg_path()
     if os.path.exists(cfg_path):
         try:
             with open(cfg_path, "r", encoding="utf-8") as f:
@@ -91,8 +101,7 @@ def get_env_config() -> Dict[str, str]:
 def is_testnet_mode() -> bool:
     """Prueft ob der Bot im Testnet-Modus laeuft."""
     # Erst bot_config.json pruefen falls dort hinterlegt
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    cfg_path = os.path.join(current_dir, "data", "bot_config.json")
+    cfg_path = _data_cfg_path()
     if os.path.exists(cfg_path):
         try:
             with open(cfg_path, "r", encoding="utf-8") as f:
@@ -115,43 +124,50 @@ def get_base_url() -> str:
         return FUTURES_TESTNET_BASE_URL if testnet else FUTURES_MAINNET_BASE_URL
 
 def get_api_credentials() -> Dict[str, Any]:
-    """Gibt API Key und Secret passend zum Modus (Testnet vs. Echtgeld) zurueck."""
+    """Gibt API Key und Secret passend zum Modus (Testnet vs. Echtgeld) zurueck.
+
+    Es wird immer ein vollstaendiges Paar gewaehlt (nie Key aus einer und Secret aus einer anderen Quelle).
+    Reihenfolge: Umgebungsvariablen (Docker env_file) -> .env-Dateien -> im Dashboard gespeicherte Keys
+    (data/bot_config.json). Platzhalter wie DEIN_API_KEY_HIER_EINTRAGEN zaehlen als nicht gesetzt und
+    blockieren die gespeicherten Keys nicht mehr.
+    """
     cfg = get_env_config()
     testnet = is_testnet_mode()
+    key_name, secret_name = (("BINANCE_TESTNET_API_KEY", "BINANCE_TESTNET_API_SECRET") if testnet
+                             else ("BINANCE_API_KEY", "BINANCE_API_SECRET"))
 
-    if testnet:
-        api_key = os.environ.get("BINANCE_TESTNET_API_KEY") or cfg.get("BINANCE_TESTNET_API_KEY", "")
-        api_secret = os.environ.get("BINANCE_TESTNET_API_SECRET") or cfg.get("BINANCE_TESTNET_API_SECRET", "")
-    else:
-        api_key = os.environ.get("BINANCE_API_KEY") or cfg.get("BINANCE_API_KEY", "")
-        api_secret = os.environ.get("BINANCE_API_SECRET") or cfg.get("BINANCE_API_SECRET", "")
+    saved: Dict[str, Any] = {}
+    data_cfg_path = _data_cfg_path()
+    if os.path.exists(data_cfg_path):
+        try:
+            with open(data_cfg_path, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+        except Exception:
+            saved = {}
+    saved_key_name, saved_secret_name = (("binance_testnet_api_key", "binance_testnet_api_secret") if testnet
+                                         else ("binance_api_key", "binance_api_secret"))
 
-    # Fallback auf bot_config.json im persistenten Docker-Datenvolume
-    data_cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bot_config.json")
-    if not api_key or api_key.startswith("DEIN_"):
-        if os.path.exists(data_cfg_path):
-            try:
-                with open(data_cfg_path, "r", encoding="utf-8") as f:
-                    data_cfg = json.load(f)
-                    if testnet:
-                        api_key = api_key or data_cfg.get("binance_testnet_api_key", "")
-                        api_secret = api_secret or data_cfg.get("binance_testnet_api_secret", "")
-                    else:
-                        api_key = api_key or data_cfg.get("binance_api_key", "")
-                        api_secret = api_secret or data_cfg.get("binance_api_secret", "")
-            except Exception:
-                pass
+    candidates = [
+        (os.environ.get(key_name), os.environ.get(secret_name)),
+        (cfg.get(key_name), cfg.get(secret_name)),
+        (saved.get(saved_key_name), saved.get(saved_secret_name)),
+    ]
+    api_key, api_secret = "", ""
+    for key, secret in candidates:
+        if _usable(key) and _usable(secret):
+            api_key, api_secret = _usable(key), _usable(secret)
+            break
 
     return {
         "api_key": api_key,
         "api_secret": api_secret,
         "is_testnet": testnet,
-        "is_configured": bool(api_key and api_secret and not api_key.startswith("DEIN_"))
+        "is_configured": bool(api_key and api_secret)
     }
 
 def save_api_credentials(api_key: str, api_secret: str, is_testnet: bool = True, trading_mode: str = "SPOT") -> Dict[str, Any]:
     """Speichert neue API-Zugangsdaten dauerhaft in data/bot_config.json."""
-    data_cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bot_config.json")
+    data_cfg_path = _data_cfg_path()
     os.makedirs(os.path.dirname(data_cfg_path), exist_ok=True)
     cfg = {}
     if os.path.exists(data_cfg_path):
