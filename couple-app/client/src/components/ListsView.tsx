@@ -105,65 +105,65 @@ export default function ListsView({
         <button
           onClick={() => setActiveSubTab('photos')}
           type="button"
-          className={`flex-1 py-1.5 px-2 text-[10px] font-black rounded-xl transition-all flex items-center justify-center gap-1 shrink-0 ${
+          className={`flex-1 py-1.5 px-2 text-2xs font-black rounded-xl transition-all flex items-center justify-center gap-1 shrink-0 ${
             activeSubTab === 'photos'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <Camera size={12} className="shrink-0" />
+          <Camera size={14} className="shrink-0" />
           <span className="truncate">Momente 📸</span>
         </button>
 
         <button
           onClick={() => setActiveSubTab('coupons')}
           type="button"
-          className={`flex-1 py-1.5 px-2 text-[10px] font-black rounded-xl transition-all flex items-center justify-center gap-1 shrink-0 ${
+          className={`flex-1 py-1.5 px-2 text-2xs font-black rounded-xl transition-all flex items-center justify-center gap-1 shrink-0 ${
             activeSubTab === 'coupons'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <Gift size={12} className="shrink-0" />
+          <Gift size={14} className="shrink-0" />
           <span className="truncate">Gutscheine {openCouponsCount > 0 ? `(${openCouponsCount})` : ''}</span>
         </button>
 
         <button
           onClick={() => setActiveSubTab('shopping')}
           type="button"
-          className={`flex-1 py-1.5 px-2 text-[10px] font-black rounded-xl transition-all flex items-center justify-center gap-1 shrink-0 ${
+          className={`flex-1 py-1.5 px-2 text-2xs font-black rounded-xl transition-all flex items-center justify-center gap-1 shrink-0 ${
             activeSubTab === 'shopping'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <ShoppingBag size={12} className="shrink-0" />
+          <ShoppingBag size={14} className="shrink-0" />
           <span className="truncate">Einkauf {openShoppingCount > 0 ? `(${openShoppingCount})` : ''}</span>
         </button>
 
         <button
           onClick={() => setActiveSubTab('bucket')}
           type="button"
-          className={`flex-1 py-1.5 px-2 text-[10px] font-black rounded-xl transition-all flex items-center justify-center gap-1 shrink-0 ${
+          className={`flex-1 py-1.5 px-2 text-2xs font-black rounded-xl transition-all flex items-center justify-center gap-1 shrink-0 ${
             activeSubTab === 'bucket'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <Heart size={12} className="shrink-0" />
+          <Heart size={14} className="shrink-0" />
           <span className="truncate">Wünsche</span>
         </button>
 
         <button
           onClick={() => setActiveSubTab('letters')}
           type="button"
-          className={`flex-1 py-1.5 px-2 text-[10px] font-black rounded-xl transition-all flex items-center justify-center gap-1 shrink-0 ${
+          className={`flex-1 py-1.5 px-2 text-2xs font-black rounded-xl transition-all flex items-center justify-center gap-1 shrink-0 ${
             activeSubTab === 'letters'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <Mail size={12} className="shrink-0" />
+          <Mail size={14} className="shrink-0" />
           <span className="truncate">Briefe</span>
         </button>
       </div>
@@ -240,7 +240,7 @@ export default function ListsView({
                           : 'border-gray-300 bg-white hover:border-pink-400'
                       }`}
                     >
-                      {item.is_bought && <Check size={12} />}
+                      {item.is_bought && <Check size={14} />}
                     </div>
                     <span
                       className={`text-xs font-bold truncate ${
@@ -254,9 +254,9 @@ export default function ListsView({
                   <button
                     onClick={() => onDeleteShopping(item.id)}
                     type="button"
-                    className="text-gray-300 hover:text-rose-500 p-1 rounded-lg shrink-0"
+                    className="text-gray-300 hover:text-rose-500 p-1 rounded-lg shrink-0 tap"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={15} />
                   </button>
                 </div>
               ))
@@ -317,16 +317,16 @@ export default function ListsView({
                     >
                       {b.title}
                     </span>
-                    <span className="text-[9px] block text-gray-400 truncate">{b.category}</span>
+                    <span className="text-2xs block text-gray-400 truncate">{b.category}</span>
                   </div>
                 </button>
 
                 <button
                   onClick={() => onDeleteBucket(b.id)}
                   type="button"
-                  className="text-gray-300 hover:text-rose-500 p-1 rounded-lg shrink-0"
+                  className="text-gray-300 hover:text-rose-500 p-1 rounded-lg shrink-0 tap"
                 >
-                  <Trash2 size={13} />
+                  <Trash2 size={15} />
                 </button>
               </div>
             ))}
@@ -399,14 +399,14 @@ export default function ListsView({
                   <button
                     onClick={() => onDeleteNote(note.id)}
                     type="button"
-                    className="absolute top-1.5 right-1.5 text-gray-400 hover:text-rose-500 p-1 opacity-70"
+                    className="absolute top-1.5 right-1.5 text-gray-400 hover:text-rose-500 p-1 opacity-70 tap"
                   >
-                    <Trash2 size={11} />
+                    <Trash2 size={13} />
                   </button>
-                  <p className="text-[11px] font-semibold text-gray-800 line-clamp-4 leading-relaxed pr-2">
+                  <p className="text-xs font-semibold text-gray-800 line-clamp-4 leading-relaxed pr-2">
                     "{note.content}"
                   </p>
-                  <div className="mt-2 pt-1 border-t border-black/5 flex items-center justify-between text-[8px] text-gray-500 font-bold">
+                  <div className="mt-2 pt-1 border-t border-black/5 flex items-center justify-between text-2xs text-gray-500 font-bold">
                     <span className="truncate">{note.author}</span>
                     <span className="shrink-0">{note.created_at}</span>
                   </div>

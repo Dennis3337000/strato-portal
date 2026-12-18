@@ -60,26 +60,26 @@ export default function LoveCoupons({
         <button
           type="button"
           onClick={() => setFilter('open')}
-          className={`flex-1 py-1.5 text-[11px] font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
+          className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
             filter === 'open'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <Gift size={13} className="shrink-0" />
+          <Gift size={15} className="shrink-0" />
           <span>Einlösbar ({coupons.filter(c => !c.is_redeemed).length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setFilter('redeemed')}
-          className={`flex-1 py-1.5 text-[11px] font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
+          className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
             filter === 'redeemed'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <Check size={13} className="shrink-0" />
+          <Check size={15} className="shrink-0" />
           <span>Eingelöst ({coupons.filter(c => c.is_redeemed).length})</span>
         </button>
       </div>
@@ -92,7 +92,7 @@ export default function LoveCoupons({
             <p className="text-xs font-bold text-gray-600">
               {filter === 'open' ? 'Alle Gutscheine wurden eingelöst!' : 'Noch keine Gutscheine eingelöst'}
             </p>
-            <p className="text-[10px] text-gray-400 mt-0.5">Schenkt euch neue Gutscheine!</p>
+            <p className="text-2xs text-gray-400 mt-0.5">Schenkt euch neue Gutscheine!</p>
           </div>
         ) : (
           filtered.map(coupon => (
@@ -114,7 +114,7 @@ export default function LoveCoupons({
                 <h3 className={`text-xs font-black truncate ${coupon.is_redeemed ? 'line-through text-gray-500' : 'text-gray-800'}`}>
                   {coupon.title}
                 </h3>
-                <span className="text-[10px] text-gray-400 block truncate mt-0.5">
+                <span className="text-2xs text-gray-400 block truncate mt-0.5">
                   {coupon.is_redeemed
                     ? `Eingelöst am ${coupon.redeemed_at || 'kürzlich'} 💕`
                     : `Gültig für ${partnerName}`}
@@ -127,12 +127,12 @@ export default function LoveCoupons({
                   <button
                     type="button"
                     onClick={() => onRedeem(coupon.id)}
-                    className="bg-gradient-to-r from-pink-500 to-rose-400 text-white px-3 py-1.5 rounded-xl text-[11px] font-black shadow-xs active:scale-95 transition-all flex items-center gap-1"
+                    className="bg-gradient-to-r from-pink-500 to-rose-400 text-white px-3 py-1.5 rounded-xl text-xs font-black shadow-xs active:scale-95 transition-all flex items-center gap-1"
                   >
-                    <Heart size={12} fill="white" /> Einlösen
+                    <Heart size={14} fill="white" /> Einlösen
                   </button>
                 ) : (
-                  <span className="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md text-[9px] font-black">
+                  <span className="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md text-2xs font-black">
                     Eingelöst ✓
                   </span>
                 )}
@@ -140,10 +140,10 @@ export default function LoveCoupons({
                 <button
                   type="button"
                   onClick={() => onDeleteCoupon(coupon.id)}
-                  className="text-gray-300 hover:text-rose-500 p-1 rounded-lg"
+                  className="text-gray-300 hover:text-rose-500 p-1 rounded-lg tap"
                   title="Gutschein löschen"
                 >
-                  <Trash2 size={13} />
+                  <Trash2 size={15} />
                 </button>
               </div>
             </div>

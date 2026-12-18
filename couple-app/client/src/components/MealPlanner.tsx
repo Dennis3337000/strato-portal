@@ -108,12 +108,12 @@ export default function MealPlanner({
                       {day}
                     </span>
                     {isToday && (
-                      <span className="bg-pink-500 text-white text-[9px] font-black uppercase px-2 py-0.5 rounded-full">
+                      <span className="bg-pink-500 text-white text-2xs font-black uppercase px-2 py-0.5 rounded-full">
                         Heute
                       </span>
                     )}
                     {currentMeal?.cook && (
-                      <span className="bg-purple-50 text-purple-600 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                      <span className="bg-purple-50 text-purple-600 text-2xs font-bold px-2 py-0.5 rounded-full">
                         {currentMeal.cook}
                       </span>
                     )}

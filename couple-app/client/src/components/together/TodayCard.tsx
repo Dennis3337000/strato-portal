@@ -39,12 +39,12 @@ export default function TodayCard({ profile, role, onOpen }: TodayCardProps) {
     <div className="space-y-2">
       {summary.on_this_day.length > 0 && (
         <button type="button" onClick={() => onOpen('memories')} className="w-full text-left rounded-2xl p-3.5 text-white gradient-bg shadow-md animate-pop">
-          <div className="text-[10px] uppercase tracking-widest font-extrabold text-white/90">An diesem Tag ✨</div>
+          <div className="text-2xs uppercase tracking-widest font-extrabold text-white/90">An diesem Tag ✨</div>
           {summary.on_this_day.slice(0, 3).map((item, i) => (
             <div key={`${item.kind}-${i}`} className="flex items-center gap-2 mt-1.5">
               <span className="text-lg">{item.emoji}</span>
               <span className="text-sm font-black truncate flex-1">{item.title}</span>
-              <span className="text-[10px] font-bold text-white/90 shrink-0">
+              <span className="text-2xs font-bold text-white/90 shrink-0">
                 vor {item.years_ago} {item.years_ago === 1 ? 'Jahr' : 'Jahren'}
               </span>
             </div>
@@ -59,7 +59,7 @@ export default function TodayCard({ profile, role, onOpen }: TodayCardProps) {
             <div className="text-xs font-extrabold text-gray-800">
               {iWrote ? 'Du hast heute Danke gesagt' : 'Wofür bist du heute dankbar?'}
             </div>
-            <div className="text-[10px] font-semibold text-gray-400 truncate">
+            <div className="text-2xs font-semibold text-gray-400 truncate">
               {partnerWrote ? `${partnerName(profile, partner)} hat schon geschrieben` : `${partnerName(profile, partner)} noch nicht`}
               {summary.gratitude_streak > 0 ? ` · 🔥 ${summary.gratitude_streak} Tage Serie` : ''}
             </div>
@@ -73,7 +73,7 @@ export default function TodayCard({ profile, role, onOpen }: TodayCardProps) {
             <div className="text-xs font-extrabold text-gray-800">
               {openMine === 0 ? 'Keine offenen Aufgaben für dich' : `${openMine} ${openMine === 1 ? 'Aufgabe' : 'Aufgaben'} für dich`}
             </div>
-            <div className="text-[10px] font-semibold text-gray-400 truncate">
+            <div className="text-2xs font-semibold text-gray-400 truncate">
               {summary.tasks.overdue > 0 ? <span className="text-rose-600">{summary.tasks.overdue} überfällig</span> : summary.tasks.next[0] ? `Als Nächstes: ${summary.tasks.next[0].title}` : 'Alles erledigt 🎉'}
             </div>
           </div>
@@ -90,7 +90,7 @@ export default function TodayCard({ profile, role, onOpen }: TodayCardProps) {
             ) : (
               <div className="text-xs font-extrabold text-gray-800">Kasse ist ausgeglichen</div>
             )}
-            <div className="text-[10px] font-semibold text-gray-400">Haushaltskasse</div>
+            <div className="text-2xs font-semibold text-gray-400">Haushaltskasse</div>
           </div>
           <ChevronRight size={15} className="text-gray-300 shrink-0" />
         </button>

@@ -34,7 +34,7 @@ export default function BottomNav({ activeTab, onSelectTab, shoppingBadgeCount }
             <div className="relative">
               <Icon size={23} strokeWidth={isActive ? 2.5 : 2} />
               {!!tab.badge && tab.badge > 0 && (
-                <span className="absolute -top-1 -right-2 bg-pink-500 text-white text-[10px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center animate-pulse shadow-xs">
+                <span className="absolute -top-1 -right-2 bg-pink-500 text-white text-2xs font-black w-4.5 h-4.5 rounded-full flex items-center justify-center animate-pulse shadow-xs">
                   {tab.badge}
                 </span>
               )}

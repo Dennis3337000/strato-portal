@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, Calendar, Tag, Dices } from 'lucide-react';
 import type { EventItem, CountdownItem, DateIdeaItem } from '../types';
+import { formatDateDe } from '../featuresApi';
 import DateRoulette from './DateRoulette';
 
 interface CalendarViewProps {
@@ -58,10 +59,10 @@ export default function CalendarView({
     const diffTime = target - today.getTime();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-    if (diffDays === 0) return <span className="bg-rose-100 text-rose-600 px-2 py-0.5 rounded-full text-[10px] font-black">Heute! 🎉</span>;
-    if (diffDays === 1) return <span className="bg-pink-100 text-pink-600 px-2 py-0.5 rounded-full text-[10px] font-extrabold">Morgen</span>;
-    if (diffDays > 1) return <span className="bg-purple-100 text-purple-600 px-2 py-0.5 rounded-full text-[10px] font-bold">in {diffDays} Tagen</span>;
-    return <span className="bg-gray-100 text-gray-400 px-2 py-0.5 rounded-full text-[10px] font-medium">Vergangen</span>;
+    if (diffDays === 0) return <span className="bg-rose-100 text-rose-600 px-2 py-0.5 rounded-full text-2xs font-black">Heute! 🎉</span>;
+    if (diffDays === 1) return <span className="bg-pink-100 text-pink-600 px-2 py-0.5 rounded-full text-2xs font-extrabold">Morgen</span>;
+    if (diffDays > 1) return <span className="bg-purple-100 text-purple-600 px-2 py-0.5 rounded-full text-2xs font-bold">in {diffDays} Tagen</span>;
+    return <span className="bg-gray-100 text-gray-400 px-2 py-0.5 rounded-full text-2xs font-medium">Vergangen</span>;
   };
 
   const handleCreateEvent = (e: React.FormEvent) => {
@@ -93,26 +94,26 @@ export default function CalendarView({
         <button
           type="button"
           onClick={() => setSubTab('calendar')}
-          className={`flex-1 py-1.5 text-[11px] font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
+          className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
             subTab === 'calendar'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <Calendar size={13} className="shrink-0" />
+          <Calendar size={15} className="shrink-0" />
           <span className="truncate">Termine & Dates</span>
         </button>
 
         <button
           type="button"
           onClick={() => setSubTab('roulette')}
-          className={`flex-1 py-1.5 text-[11px] font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
+          className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
             subTab === 'roulette'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <Dices size={13} className="shrink-0" />
+          <Dices size={15} className="shrink-0" />
           <span className="truncate">Date-Roulette 🎡</span>
         </button>
       </div>
@@ -150,9 +151,9 @@ export default function CalendarView({
                 <Calendar size={18} />
               </div>
               <div className="min-w-0">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-pink-500 block">Großer Countdown</span>
+                <span className="text-2xs font-bold uppercase tracking-wider text-pink-500 block">Großer Countdown</span>
                 <h4 className="font-black text-xs text-gray-800 truncate">{countdown.title}</h4>
-                <span className="text-[10px] text-gray-400 block">{countdown.target_date}</span>
+                <span className="text-2xs text-gray-400 block">{formatDateDe(countdown.target_date) || countdown.target_date}</span>
               </div>
             </div>
             <button
@@ -171,7 +172,7 @@ export default function CalendarView({
                 key={cat}
                 type="button"
                 onClick={() => setSelectedFilter(cat)}
-                className={`px-3 py-1 rounded-full font-bold whitespace-nowrap text-[11px] transition-all ${
+                className={`px-3 py-1 rounded-full font-bold whitespace-nowrap text-xs transition-all ${
                   selectedFilter === cat
                     ? 'bg-[var(--color-primary)] text-white shadow-xs'
                     : 'bg-white/80 text-gray-500 hover:bg-white'
@@ -188,7 +189,7 @@ export default function CalendarView({
               <div className="glass-panel p-6 rounded-3xl text-center text-gray-400">
                 <Calendar size={32} className="mx-auto mb-1 opacity-30" />
                 <p className="text-xs font-semibold">Keine Termine in dieser Kategorie</p>
-                <p className="text-[10px] text-gray-400 mt-0.5">Tragt euer nächstes gemeinsames Date ein!</p>
+                <p className="text-2xs text-gray-400 mt-0.5">Tragt euer nächstes gemeinsames Date ein!</p>
               </div>
             ) : (
               filteredEvents.map(event => (
@@ -199,18 +200,18 @@ export default function CalendarView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-[9px] font-bold uppercase tracking-wide bg-pink-50 text-pink-500 px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0">
+                        <span className="text-2xs font-bold uppercase tracking-wide bg-pink-50 text-pink-500 px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0">
                           <Tag size={9} /> {event.category}
                         </span>
                         {getDaysBadge(event.date)}
                       </div>
                       <h3 className="font-extrabold text-xs text-gray-800 truncate">{event.title}</h3>
-                      <div className="flex items-center gap-1 text-[11px] text-gray-400 mt-0.5">
-                        <Calendar size={11} />
+                      <div className="flex items-center gap-1 text-xs text-gray-400 mt-0.5">
+                        <Calendar size={13} />
                         <span>{event.date}</span>
                       </div>
                       {event.description && (
-                        <p className="text-[11px] text-gray-600 mt-1.5 bg-white/70 p-2 rounded-xl">
+                        <p className="text-xs text-gray-600 mt-1.5 bg-white/70 p-2 rounded-xl">
                           {event.description}
                         </p>
                       )}
@@ -220,7 +221,7 @@ export default function CalendarView({
                       type="button"
                       onClick={() => onDeleteEvent(event.id)}
                       title="Date löschen"
-                      className="text-gray-300 hover:text-rose-500 p-1 rounded-lg shrink-0"
+                      className="text-gray-300 hover:text-rose-500 p-1 rounded-lg shrink-0 tap"
                     >
                       <Trash2 size={14} />
                     </button>

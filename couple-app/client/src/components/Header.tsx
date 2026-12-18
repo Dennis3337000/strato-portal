@@ -32,7 +32,7 @@ export default function Header({ profile, role, daysTogether, onOpenSettings, on
 
         {/* Days badge */}
         <div className="flex items-center gap-1.5 bg-pink-50/90 text-pink-600 px-3 py-1.5 rounded-full text-xs sm:text-sm font-black shrink-0 border border-pink-100">
-          <Heart size={13} fill="currentColor" className="text-pink-500 animate-pulse shrink-0" />
+          <Heart size={15} fill="currentColor" className="text-pink-500 animate-pulse shrink-0" />
           <span className="whitespace-nowrap">{daysTogether} T.</span>
         </div>
 
@@ -56,7 +56,7 @@ export default function Header({ profile, role, daysTogether, onOpenSettings, on
           <p className="text-xs font-bold text-gray-500 truncate">
             Verbunden mit <span className="text-gray-700 font-extrabold">{otherPartnerName}</span> 💕
           </p>
-          <span className="bg-gradient-to-r from-pink-500 to-purple-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+          <span className="bg-gradient-to-r from-pink-500 to-purple-500 text-white text-2xs font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
             v3.1
           </span>
         </div>

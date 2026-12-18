@@ -59,7 +59,7 @@ export default function SettingsModal({
           <button
             onClick={onClose}
             type="button"
-            className="p-1 text-gray-400 hover:text-gray-700 rounded-full"
+            className="p-1 text-gray-400 hover:text-gray-700 rounded-full tap"
           >
             <X size={18} />
           </button>
@@ -67,7 +67,7 @@ export default function SettingsModal({
 
         {/* User Role Switcher */}
         <div className="space-y-1.5">
-          <label className="text-[11px] font-bold text-gray-400 block uppercase">
+          <label className="text-xs font-bold text-gray-400 block uppercase">
             Aktuell eingeloggt als:
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -82,7 +82,7 @@ export default function SettingsModal({
             >
               <UserCheck size={16} className="mx-auto mb-0.5 text-pink-500" />
               <span className="text-xs truncate block font-bold">{partnerAName || 'Partner A'}</span>
-              <span className="text-[9px] block text-gray-400">Partner A</span>
+              <span className="text-2xs block text-gray-400">Partner A</span>
             </button>
 
             <button
@@ -96,7 +96,7 @@ export default function SettingsModal({
             >
               <UserCheck size={16} className="mx-auto mb-0.5 text-purple-500" />
               <span className="text-xs truncate block font-bold">{partnerBName || 'Partner B'}</span>
-              <span className="text-[9px] block text-gray-400">Partner B</span>
+              <span className="text-2xs block text-gray-400">Partner B</span>
             </button>
           </div>
         </div>
@@ -104,7 +104,7 @@ export default function SettingsModal({
         {/* Profile Edit Form */}
         <form onSubmit={handleSave} className="space-y-2.5 pt-1">
           <div>
-            <label className="text-[11px] font-bold text-pink-600 block mb-0.5">Name Partner A</label>
+            <label className="text-xs font-bold text-pink-600 block mb-0.5">Name Partner A</label>
             <input
               type="text"
               required
@@ -115,7 +115,7 @@ export default function SettingsModal({
           </div>
 
           <div>
-            <label className="text-[11px] font-bold text-purple-600 block mb-0.5">Name Partner B</label>
+            <label className="text-xs font-bold text-purple-600 block mb-0.5">Name Partner B</label>
             <input
               type="text"
               required
@@ -126,7 +126,7 @@ export default function SettingsModal({
           </div>
 
           <div>
-            <label className="text-[11px] font-bold text-gray-600 block mb-0.5">Zusammen seit (Jahrestag)</label>
+            <label className="text-xs font-bold text-gray-600 block mb-0.5">Zusammen seit (Jahrestag)</label>
             <input
               type="date"
               required
@@ -138,26 +138,26 @@ export default function SettingsModal({
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[10px] font-bold text-gray-600 flex items-center gap-1 mb-0.5">
-                <Cake size={11} className="text-pink-500" /> Geb. {partnerAName || 'A'}:
+              <label className="text-2xs font-bold text-gray-600 flex items-center gap-1 mb-0.5">
+                <Cake size={13} className="text-pink-500" /> Geb. {partnerAName || 'A'}:
               </label>
               <input
                 type="date"
                 value={partnerABirthday}
                 onChange={e => setPartnerABirthday(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-2 py-1.5 text-[11px] focus:outline-none focus:border-pink-400 font-semibold text-gray-700"
+                className="w-full border border-gray-200 rounded-xl px-2 py-1.5 text-xs focus:outline-none focus:border-pink-400 font-semibold text-gray-700"
               />
             </div>
 
             <div>
-              <label className="text-[10px] font-bold text-gray-600 flex items-center gap-1 mb-0.5">
-                <Cake size={11} className="text-purple-500" /> Geb. {partnerBName || 'B'}:
+              <label className="text-2xs font-bold text-gray-600 flex items-center gap-1 mb-0.5">
+                <Cake size={13} className="text-purple-500" /> Geb. {partnerBName || 'B'}:
               </label>
               <input
                 type="date"
                 value={partnerBBirthday}
                 onChange={e => setPartnerBBirthday(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-2 py-1.5 text-[11px] focus:outline-none focus:border-pink-400 font-semibold text-gray-700"
+                className="w-full border border-gray-200 rounded-xl px-2 py-1.5 text-xs focus:outline-none focus:border-pink-400 font-semibold text-gray-700"
               />
             </div>
           </div>
@@ -178,7 +178,7 @@ export default function SettingsModal({
 
         {/* Design */}
         <div className="space-y-1.5 pt-2 border-t border-gray-100">
-          <label className="text-[11px] font-bold text-gray-400 block uppercase">Design</label>
+          <label className="text-xs font-bold text-gray-400 block uppercase">Design</label>
           <div className="grid grid-cols-3 gap-1.5">
             {([
               { value: 'auto', label: 'Automatisch', icon: Monitor },
@@ -192,7 +192,7 @@ export default function SettingsModal({
                   type="button"
                   aria-pressed={themePref === opt.value}
                   onClick={() => chooseTheme(opt.value)}
-                  className={`p-2 rounded-xl border text-[10px] font-bold flex flex-col items-center gap-0.5 transition-all ${
+                  className={`p-2 rounded-xl border text-2xs font-bold flex flex-col items-center gap-0.5 transition-all ${
                     themePref === opt.value ? 'border-pink-500 bg-pink-50 text-pink-700' : 'border-gray-200 text-gray-500 hover:border-gray-300'
                   }`}
                 >
@@ -210,7 +210,7 @@ export default function SettingsModal({
           download
           className="w-full py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
         >
-          <Download size={13} /> Sicherung aller Daten herunterladen
+          <Download size={15} /> Sicherung aller Daten herunterladen
         </a>
 
         {/* Re-start Onboarding Button */}
@@ -220,15 +220,15 @@ export default function SettingsModal({
             onClick={onRestartOnboarding}
             className="w-full py-2 bg-pink-50 hover:bg-pink-100 text-pink-600 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
           >
-            <RotateCcw size={13} /> Einrichtungs-Assistent erneut starten
+            <RotateCcw size={15} /> Einrichtungs-Assistent erneut starten
           </button>
 
           <button
             type="button"
             onClick={onResetData}
-            className="text-[10px] text-gray-400 hover:text-rose-500 font-bold flex items-center justify-center gap-1 mx-auto"
+            className="text-2xs text-gray-400 hover:text-rose-500 font-bold flex items-center justify-center gap-1 mx-auto"
           >
-            <RefreshCw size={11} /> Alle Daten zurücksetzen
+            <RefreshCw size={13} /> Alle Daten zurücksetzen
           </button>
         </div>
       </div>

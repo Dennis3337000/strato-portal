@@ -26,7 +26,7 @@ function Stars({ value, onRate, color, label }: { value: number | null; onRate?:
             <Star size={14} className={filled ? color : 'text-gray-300'} fill={filled ? 'currentColor' : 'none'} />
           </button>
         ) : (
-          <Star key={n} size={11} className={filled ? color : 'text-gray-300'} fill={filled ? 'currentColor' : 'none'} />
+          <Star key={n} size={13} className={filled ? color : 'text-gray-300'} fill={filled ? 'currentColor' : 'none'} />
         );
       })}
     </div>
@@ -143,7 +143,7 @@ export default function WatchlistPanel({ profile, role, showToast }: PanelProps)
               type="button"
               aria-pressed={kind === k.kind}
               onClick={() => setKind(k.kind)}
-              className={`px-2 py-1 rounded-full text-[10px] font-bold border shrink-0 transition-all ${
+              className={`px-2 py-1 rounded-full text-2xs font-bold border shrink-0 transition-all ${
                 kind === k.kind ? 'bg-purple-50 border-purple-400 text-purple-700' : 'border-gray-200 text-gray-500'
               }`}
             >
@@ -164,13 +164,13 @@ export default function WatchlistPanel({ profile, role, showToast }: PanelProps)
           ))}
         </select>
         <button type="button" onClick={pickRandom} disabled={todo.length === 0} className={`${primaryBtn} px-3 py-2 flex items-center gap-1 shrink-0`}>
-          <Shuffle size={13} /> Zufall
+          <Shuffle size={15} /> Zufall
         </button>
       </div>
 
       {picked && (
         <div className="rounded-2xl p-4 text-center text-white gradient-bg animate-pop shadow-md">
-          <div className="text-[10px] uppercase tracking-widest font-extrabold text-white/90">Heute dran</div>
+          <div className="text-2xs uppercase tracking-widest font-extrabold text-white/90">Heute dran</div>
           <div className="text-3xl my-1">{kindEmoji(picked.kind)}</div>
           <div className="text-base font-black font-display">{picked.title}</div>
           <div className="flex justify-center gap-2 mt-2.5">
@@ -195,16 +195,16 @@ export default function WatchlistPanel({ profile, role, showToast }: PanelProps)
                   <span className="text-lg shrink-0">{kindEmoji(x.kind)}</span>
                   <div className="flex-1 min-w-0">
                     <div className="text-xs font-extrabold text-gray-800 truncate">{x.title}</div>
-                    <div className="text-[10px] text-gray-400 font-semibold">
+                    <div className="text-2xs text-gray-400 font-semibold">
                       {x.kind}
                       {x.added_by ? ` · Idee von ${partnerName(profile, x.added_by)}` : ''}
                     </div>
                   </div>
-                  <button type="button" aria-label="Als erledigt markieren" onClick={() => setStatus(x, 'done')} className="text-gray-400 hover:text-emerald-600 p-1 shrink-0">
+                  <button type="button" aria-label="Als erledigt markieren" onClick={() => setStatus(x, 'done')} className="text-gray-400 hover:text-emerald-600 p-1 shrink-0 tap">
                     <Check size={15} />
                   </button>
-                  <button type="button" aria-label="Löschen" onClick={() => remove(x)} className="text-gray-300 hover:text-rose-500 p-1 shrink-0">
-                    <X size={13} />
+                  <button type="button" aria-label="Löschen" onClick={() => remove(x)} className="text-gray-300 hover:text-rose-500 p-1 shrink-0 tap">
+                    <X size={15} />
                   </button>
                 </div>
               ))}
@@ -213,7 +213,7 @@ export default function WatchlistPanel({ profile, role, showToast }: PanelProps)
 
           {done.length > 0 && (
             <div className="space-y-1.5">
-              <h4 className="text-[11px] font-extrabold text-gray-400 uppercase tracking-wide pt-1">Zusammen erlebt ({done.length})</h4>
+              <h4 className="text-xs font-extrabold text-gray-400 uppercase tracking-wide pt-1">Zusammen erlebt ({done.length})</h4>
               {done.map(x => {
                 const average = avg(x);
                 return (
@@ -222,22 +222,22 @@ export default function WatchlistPanel({ profile, role, showToast }: PanelProps)
                       <span className="text-lg shrink-0">{kindEmoji(x.kind)}</span>
                       <div className="flex-1 min-w-0">
                         <div className="text-xs font-extrabold text-gray-800 truncate">{x.title}</div>
-                        {average !== null && <div className="text-[10px] font-bold text-amber-600">Ø {average.toLocaleString('de-DE', { maximumFractionDigits: 1 })} ⭐</div>}
+                        {average !== null && <div className="text-2xs font-bold text-amber-600">Ø {average.toLocaleString('de-DE', { maximumFractionDigits: 1 })} ⭐</div>}
                       </div>
-                      <button type="button" aria-label="Wieder auf die Liste" onClick={() => setStatus(x, 'todo')} className="text-gray-300 hover:text-gray-700 p-1 shrink-0">
-                        <Undo2 size={13} />
+                      <button type="button" aria-label="Wieder auf die Liste" onClick={() => setStatus(x, 'todo')} className="text-gray-300 hover:text-gray-700 p-1 shrink-0 tap">
+                        <Undo2 size={15} />
                       </button>
-                      <button type="button" aria-label="Löschen" onClick={() => remove(x)} className="text-gray-300 hover:text-rose-500 p-1 shrink-0">
-                        <X size={13} />
+                      <button type="button" aria-label="Löschen" onClick={() => remove(x)} className="text-gray-300 hover:text-rose-500 p-1 shrink-0 tap">
+                        <X size={15} />
                       </button>
                     </div>
                     <div className="flex items-center justify-between gap-2 pl-8">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-bold text-gray-500">Ich:</span>
+                        <span className="text-2xs font-bold text-gray-500">Ich:</span>
                         <Stars value={myRating(x)} onRate={n => rate(x, n)} color="text-amber-500" label="Meine Bewertung" />
                       </div>
                       <div className="flex items-center gap-1 min-w-0">
-                        <span className="text-[10px] font-bold text-gray-500 truncate">{partnerName(profile, myself === 'Partner A' ? 'Partner B' : 'Partner A')}:</span>
+                        <span className="text-2xs font-bold text-gray-500 truncate">{partnerName(profile, myself === 'Partner A' ? 'Partner B' : 'Partner A')}:</span>
                         <Stars value={myself === 'Partner A' ? x.rating_b : x.rating_a} color="text-amber-400" label="Bewertung Partner" />
                       </div>
                     </div>

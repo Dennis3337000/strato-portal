@@ -97,7 +97,7 @@ export default function MemoriesPanel({ profile, role, showToast }: PanelProps) 
         <form onSubmit={handleAdd} className="glass-panel rounded-2xl p-3.5 space-y-2.5 animate-pop">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-black text-gray-800">Neuer Meilenstein</h4>
-            <button type="button" aria-label="Schließen" onClick={() => setShowForm(false)} className="p-1 text-gray-400 hover:text-gray-700">
+            <button type="button" aria-label="Schließen" onClick={() => setShowForm(false)} className="p-1 text-gray-400 hover:text-gray-700 tap">
               <X size={15} />
             </button>
           </div>
@@ -141,7 +141,7 @@ export default function MemoriesPanel({ profile, role, showToast }: PanelProps) 
           {byYear.map(([year, list]) => (
             <div key={year} className="mb-3">
               <div className="relative -ml-6 mb-1.5 flex items-center gap-2">
-                <span className="w-[25px] h-[25px] rounded-full gradient-bg text-white text-[9px] font-black flex items-center justify-center shadow-xs">
+                <span className="w-[25px] h-[25px] rounded-full gradient-bg text-white text-2xs font-black flex items-center justify-center shadow-xs">
                   {year.slice(2)}
                 </span>
                 <span className="text-sm font-black text-gray-800 font-display">{year}</span>
@@ -154,14 +154,14 @@ export default function MemoriesPanel({ profile, role, showToast }: PanelProps) 
                       <span className="text-2xl shrink-0 leading-none mt-0.5">{m.emoji || '💗'}</span>
                       <div className="flex-1 min-w-0">
                         <div className="text-xs font-black text-gray-800 break-words">{m.title}</div>
-                        <div className="text-[10px] text-gray-400 font-bold">
+                        <div className="text-2xs text-gray-400 font-bold">
                           {formatDateDe(m.date)} · {agoLabel(m.date)}
                           {m.author ? ` · ${partnerName(profile, m.author)}` : ''}
                         </div>
-                        {m.description && <p className="letter-text text-[13px] text-gray-600 mt-1 whitespace-pre-line break-words">{m.description}</p>}
+                        {m.description && <p className="letter-text text-sm text-gray-600 mt-1 whitespace-pre-line break-words">{m.description}</p>}
                       </div>
-                      <button type="button" aria-label="Löschen" onClick={() => remove(m)} className="text-gray-300 hover:text-rose-500 p-0.5 shrink-0">
-                        <X size={12} />
+                      <button type="button" aria-label="Löschen" onClick={() => remove(m)} className="text-gray-300 hover:text-rose-500 p-0.5 shrink-0 tap">
+                        <X size={14} />
                       </button>
                     </div>
                   </div>
@@ -174,7 +174,7 @@ export default function MemoriesPanel({ profile, role, showToast }: PanelProps) 
               <span className="absolute -left-[21px] top-3.5 w-[11px] h-[11px] rounded-full gradient-bg" aria-hidden="true" />
               <div className="text-xl">💞</div>
               <div className="text-xs font-black text-gray-800">Hier hat alles angefangen</div>
-              <div className="text-[10px] text-gray-400 font-bold">
+              <div className="text-2xs text-gray-400 font-bold">
                 {formatDateDe(profile.start_date)} · {agoLabel(profile.start_date)}
               </div>
             </div>

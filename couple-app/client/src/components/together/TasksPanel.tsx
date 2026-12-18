@@ -159,7 +159,7 @@ export default function TasksPanel({ profile, role, showToast }: PanelProps) {
                 />
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-extrabold text-gray-800 truncate">{t.title}</div>
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold mt-0.5 flex-wrap">
+                  <div className="flex items-center gap-1.5 text-2xs font-bold mt-0.5 flex-wrap">
                     <span className={partnerText(t.assignee)}>{partnerName(profile, t.assignee)}</span>
                     {label && <span className={`px-1.5 py-px rounded-full ${label.cls}`}>{label.text}</span>}
                     {t.repeat !== 'none' && (
@@ -169,8 +169,8 @@ export default function TasksPanel({ profile, role, showToast }: PanelProps) {
                     )}
                   </div>
                 </div>
-                <button type="button" aria-label="Löschen" onClick={() => remove(t)} className="text-gray-300 hover:text-rose-500 p-1 shrink-0">
-                  <X size={13} />
+                <button type="button" aria-label="Löschen" onClick={() => remove(t)} className="text-gray-300 hover:text-rose-500 p-1 shrink-0 tap">
+                  <X size={15} />
                 </button>
               </div>
             );
@@ -180,21 +180,21 @@ export default function TasksPanel({ profile, role, showToast }: PanelProps) {
 
       {done.length > 0 && (
         <div className="space-y-1.5">
-          <button type="button" onClick={() => setShowDone(s => !s)} className="text-[11px] font-extrabold text-gray-400 hover:text-gray-700">
+          <button type="button" onClick={() => setShowDone(s => !s)} className="text-xs font-extrabold text-gray-400 hover:text-gray-700">
             {showDone ? '▾' : '▸'} Erledigt ({done.length})
           </button>
           {showDone &&
             done.slice(0, 30).map(t => (
               <div key={t.id} className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-gray-50">
                 <div className="w-5 h-5 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                  <Check size={12} />
+                  <Check size={14} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-bold text-gray-400 line-through truncate">{t.title}</div>
-                  {t.done_by && <div className="text-[10px] text-gray-400">von {partnerName(profile, t.done_by)}</div>}
+                  {t.done_by && <div className="text-2xs text-gray-400">von {partnerName(profile, t.done_by)}</div>}
                 </div>
-                <button type="button" aria-label="Wieder öffnen" onClick={() => toggle(t)} className="text-gray-300 hover:text-gray-700 p-1 shrink-0">
-                  <Undo2 size={13} />
+                <button type="button" aria-label="Wieder öffnen" onClick={() => toggle(t)} className="text-gray-300 hover:text-gray-700 p-1 shrink-0 tap">
+                  <Undo2 size={15} />
                 </button>
               </div>
             ))}

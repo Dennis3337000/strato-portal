@@ -129,8 +129,8 @@ export default function ExpensesPanel({ profile, role, showToast }: PanelProps) 
     <div className="space-y-3 animate-in">
       {/* Saldo */}
       <div className="glass-panel rounded-2xl p-4 text-center">
-        <div className="text-[10px] uppercase tracking-widest font-extrabold text-gray-400 flex items-center justify-center gap-1">
-          <Scale size={12} /> Kassenstand
+        <div className="text-2xs uppercase tracking-widest font-extrabold text-gray-400 flex items-center justify-center gap-1">
+          <Scale size={14} /> Kassenstand
         </div>
         {balance && balance.amount_cents > 0 && balance.owed_by && balance.owed_to ? (
           <>
@@ -146,7 +146,7 @@ export default function ExpensesPanel({ profile, role, showToast }: PanelProps) 
         ) : (
           <>
             <div className="text-2xl font-black text-emerald-600 my-1 font-display">Ihr seid quitt ✨</div>
-            <p className="text-[11px] text-gray-400 font-semibold">Niemand schuldet dem anderen etwas.</p>
+            <p className="text-xs text-gray-400 font-semibold">Niemand schuldet dem anderen etwas.</p>
           </>
         )}
       </div>
@@ -178,7 +178,7 @@ export default function ExpensesPanel({ profile, role, showToast }: PanelProps) 
               <div className="bg-pink-500" style={{ width: `${(paidA / paidTotal) * 100}%` }} />
               <div className="bg-purple-500" style={{ width: `${(paidB / paidTotal) * 100}%` }} />
             </div>
-            <div className="flex justify-between text-[10px] font-bold mt-1">
+            <div className="flex justify-between text-2xs font-bold mt-1">
               <span className="text-pink-600">{partnerName(profile, 'Partner A')}: {formatCents(paidA)}</span>
               <span className="text-purple-600">{partnerName(profile, 'Partner B')}: {formatCents(paidB)}</span>
             </div>
@@ -188,7 +188,7 @@ export default function ExpensesPanel({ profile, role, showToast }: PanelProps) 
         {summary && summary.by_category.length > 0 ? (
           <div className="space-y-1.5 pt-1">
             {summary.by_category.map(c => (
-              <div key={c.category} className="flex items-center gap-2 text-[11px]">
+              <div key={c.category} className="flex items-center gap-2 text-xs">
                 <span className="w-24 shrink-0 truncate font-bold text-gray-600">{catEmoji(c.category)} {c.category}</span>
                 <div className="flex-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
                   <div className="h-full gradient-bg rounded-full" style={{ width: `${(c.cents / maxCat) * 100}%` }} />
@@ -198,7 +198,7 @@ export default function ExpensesPanel({ profile, role, showToast }: PanelProps) 
             ))}
           </div>
         ) : (
-          <p className="text-[11px] text-center text-gray-400 font-semibold">Keine Ausgaben in diesem Monat.</p>
+          <p className="text-xs text-center text-gray-400 font-semibold">Keine Ausgaben in diesem Monat.</p>
         )}
       </div>
 
@@ -211,7 +211,7 @@ export default function ExpensesPanel({ profile, role, showToast }: PanelProps) 
         <form onSubmit={handleAdd} className="glass-panel rounded-2xl p-3.5 space-y-2.5 animate-pop">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-black text-gray-800">Neue Ausgabe</h4>
-            <button type="button" aria-label="Schließen" onClick={() => setShowForm(false)} className="p-1 text-gray-400 hover:text-gray-700">
+            <button type="button" aria-label="Schließen" onClick={() => setShowForm(false)} className="p-1 text-gray-400 hover:text-gray-700 tap">
               <X size={15} />
             </button>
           </div>
@@ -220,7 +220,7 @@ export default function ExpensesPanel({ profile, role, showToast }: PanelProps) 
             <input className={`${inputCls} flex-1 text-right tabular`} placeholder="0,00 €" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} required />
           </div>
           <div>
-            <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">Bezahlt von</label>
+            <label className="text-2xs font-bold text-gray-400 uppercase block mb-1">Bezahlt von</label>
             <Segmented<Partner>
               value={paidBy}
               onChange={setPaidBy}
@@ -231,7 +231,7 @@ export default function ExpensesPanel({ profile, role, showToast }: PanelProps) 
             />
           </div>
           <div>
-            <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">Für wen</label>
+            <label className="text-2xs font-bold text-gray-400 uppercase block mb-1">Für wen</label>
             <Segmented<Split>
               value={split}
               onChange={setSplit}
@@ -249,7 +249,7 @@ export default function ExpensesPanel({ profile, role, showToast }: PanelProps) 
                 type="button"
                 onClick={() => setCategory(c.name)}
                 aria-pressed={category === c.name}
-                className={`px-2 py-1 rounded-full text-[10px] font-bold border transition-all ${
+                className={`px-2 py-1 rounded-full text-2xs font-bold border transition-all ${
                   category === c.name ? 'bg-pink-50 border-pink-400 text-pink-700' : 'border-gray-200 text-gray-500 hover:border-gray-300'
                 }`}
               >
@@ -279,14 +279,14 @@ export default function ExpensesPanel({ profile, role, showToast }: PanelProps) 
                 <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-base shrink-0">{catEmoji(x.category)}</div>
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-extrabold text-gray-800 truncate">{settlement ? 'Ausgleichszahlung' : x.title}</div>
-                  <div className="text-[10px] text-gray-400 font-semibold truncate">
+                  <div className="text-2xs text-gray-400 font-semibold truncate">
                     {formatDateDe(x.date, false)} · <span className={partnerText(x.paid_by)}>{partnerName(profile, x.paid_by)}</span>
                     {settlement ? ' hat bezahlt' : ` hat bezahlt · ${forWhom}`}
                   </div>
                 </div>
                 <div className="text-xs font-black text-gray-800 tabular shrink-0">{formatCents(x.amount_cents)}</div>
-                <button type="button" aria-label="Löschen" onClick={() => handleDelete(x)} className="text-gray-300 hover:text-rose-500 p-1 shrink-0">
-                  <X size={13} />
+                <button type="button" aria-label="Löschen" onClick={() => handleDelete(x)} className="text-gray-300 hover:text-rose-500 p-1 shrink-0 tap">
+                  <X size={15} />
                 </button>
               </div>
             );

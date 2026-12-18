@@ -45,7 +45,7 @@ export default function TogetherView({ section, onSectionChange, ...panel }: Tog
               role="tab"
               aria-selected={isActive}
               onClick={() => onSectionChange(s.id)}
-              className={`flex flex-col items-center gap-0.5 py-2 rounded-2xl text-[10px] font-black transition-all border ${
+              className={`flex flex-col items-center gap-0.5 py-2 rounded-2xl text-2xs font-black transition-all border ${
                 isActive ? 'gradient-bg text-white border-transparent shadow-xs' : 'bg-white border-gray-100 text-gray-500 hover:text-gray-800'
               }`}
             >

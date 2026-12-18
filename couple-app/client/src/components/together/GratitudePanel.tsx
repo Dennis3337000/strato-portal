@@ -104,8 +104,8 @@ export default function GratitudePanel({ profile, role, showToast }: PanelProps)
         <div className="text-3xl font-black gradient-text font-display tabular w-14 text-center shrink-0">{streak}</div>
         <div className="flex-1 min-w-0">
           <div className="text-xs font-black text-gray-800">{streak === 1 ? 'Tag' : 'Tage'} am Stück 🔥</div>
-          <div className="text-[10px] text-gray-400 font-semibold">an denen ihr beide etwas aufgeschrieben habt</div>
-          <div className="flex gap-2 mt-1.5 text-[10px] font-bold">
+          <div className="text-2xs text-gray-400 font-semibold">an denen ihr beide etwas aufgeschrieben habt</div>
+          <div className="flex gap-2 mt-1.5 text-2xs font-bold">
             <span className={iWroteToday ? 'text-emerald-600' : 'text-gray-400'}>{iWroteToday ? '✓' : '○'} Ich</span>
             <span className={partnerWroteToday ? 'text-emerald-600' : 'text-gray-400'}>
               {partnerWroteToday ? '✓' : '○'} {partnerName(profile, partner)}
@@ -128,7 +128,7 @@ export default function GratitudePanel({ profile, role, showToast }: PanelProps)
           required
         />
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-gray-400 tabular">{text.length}/280</span>
+          <span className="text-2xs text-gray-400 tabular">{text.length}/280</span>
           <button type="submit" disabled={busy || !text.trim()} className={`${primaryBtn} px-4 py-1.5`}>
             Aufschreiben 💛
           </button>
@@ -141,7 +141,7 @@ export default function GratitudePanel({ profile, role, showToast }: PanelProps)
         <div className="space-y-3">
           {grouped.map(([day, list]) => (
             <div key={day} className="space-y-1.5">
-              <h4 className="text-[11px] font-extrabold text-gray-400 uppercase tracking-wide capitalize">
+              <h4 className="text-xs font-extrabold text-gray-400 uppercase tracking-wide capitalize">
                 {dayLabel(day, serverToday)} <span className="normal-case font-semibold">· {formatDateDe(day)}</span>
               </h4>
               {list.map(e => {
@@ -151,18 +151,18 @@ export default function GratitudePanel({ profile, role, showToast }: PanelProps)
                 return (
                   <div key={e.id} className={`glass-panel rounded-xl p-3 tint-bar ${e.partner === 'Partner A' ? 'tint-a' : 'tint-b'}`}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`text-[10px] font-black ${e.partner === 'Partner A' ? 'text-pink-600' : 'text-purple-600'}`}>
+                      <span className={`text-2xs font-black ${e.partner === 'Partner A' ? 'text-pink-600' : 'text-purple-600'}`}>
                         {partnerName(profile, e.partner)}
                       </span>
                       {mine && (
-                        <button type="button" aria-label="Löschen" onClick={() => remove(e)} className="text-gray-300 hover:text-rose-500 p-0.5">
-                          <X size={12} />
+                        <button type="button" aria-label="Löschen" onClick={() => remove(e)} className="text-gray-300 hover:text-rose-500 p-0.5 tap">
+                          <X size={14} />
                         </button>
                       )}
                     </div>
                     {hidden ? (
                       <p className="text-xs text-gray-400 font-semibold flex items-center gap-1.5 mt-1">
-                        <Lock size={12} /> Schreib erst deinen Eintrag, dann siehst du diesen.
+                        <Lock size={14} /> Schreib erst deinen Eintrag, dann siehst du diesen.
                       </p>
                     ) : (
                       <p className="letter-text text-sm text-gray-700 mt-0.5 break-words">{e.text}</p>

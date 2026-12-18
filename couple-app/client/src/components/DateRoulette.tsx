@@ -80,7 +80,7 @@ export default function DateRoulette({ ideas, onAddIdea, onScheduleDate }: DateR
             key={cat}
             type="button"
             onClick={() => setSelectedCat(cat)}
-            className={`px-3 py-1.5 rounded-full text-[11px] font-black shrink-0 transition-all ${
+            className={`px-3 py-1.5 rounded-full text-xs font-black shrink-0 transition-all ${
               selectedCat === cat
                 ? 'bg-[var(--color-primary)] text-white shadow-xs'
                 : 'bg-white/90 text-gray-500 hover:bg-white'
@@ -101,7 +101,7 @@ export default function DateRoulette({ ideas, onAddIdea, onScheduleDate }: DateR
         <div className="z-10 w-full my-auto">
           {currentResult ? (
             <div className={`space-y-2 ${isSpinning ? 'scale-95 opacity-80' : 'scale-100 animate-in'}`}>
-              <span className="text-[10px] uppercase font-black tracking-widest text-pink-500 bg-pink-50 px-2.5 py-0.5 rounded-full inline-block">
+              <span className="text-2xs uppercase font-black tracking-widest text-pink-500 bg-pink-50 px-2.5 py-0.5 rounded-full inline-block">
                 {currentResult.category}
               </span>
               <h3 className="text-lg font-black text-gray-800 px-2 leading-snug">
@@ -112,7 +112,7 @@ export default function DateRoulette({ ideas, onAddIdea, onScheduleDate }: DateR
             <div className="text-gray-400 space-y-1.5">
               <Dices size={40} className="mx-auto text-pink-400 animate-pulse" />
               <p className="text-xs font-bold text-gray-600">Bereit für eine Überraschung?</p>
-              <p className="text-[10px]">Tippe unten auf "Glücksrad drehen"!</p>
+              <p className="text-2xs">Tippe unten auf "Glücksrad drehen"!</p>
             </div>
           )}
         </div>
@@ -124,15 +124,15 @@ export default function DateRoulette({ ideas, onAddIdea, onScheduleDate }: DateR
               type="button"
               onClick={handleAddTodayToCalendar}
               disabled={scheduledSuccess}
-              className="bg-white/95 border border-pink-200 text-pink-700 px-3 py-1.5 rounded-xl text-[11px] font-extrabold shadow-xs flex items-center gap-1.5 hover:bg-pink-50 transition-all active:scale-95 disabled:opacity-60"
+              className="bg-white/95 border border-pink-200 text-pink-700 px-3 py-1.5 rounded-xl text-xs font-extrabold shadow-xs flex items-center gap-1.5 hover:bg-pink-50 transition-all active:scale-95 disabled:opacity-60"
             >
               {scheduledSuccess ? (
                 <>
-                  <Check size={13} className="text-emerald-500" /> Als Date eingetragen!
+                  <Check size={15} className="text-emerald-500" /> Als Date eingetragen!
                 </>
               ) : (
                 <>
-                  <Calendar size={13} /> Für unser nächstes Date planen
+                  <Calendar size={15} /> Für unser nächstes Date planen
                 </>
               )}
             </button>
@@ -153,7 +153,7 @@ export default function DateRoulette({ ideas, onAddIdea, onScheduleDate }: DateR
 
       {/* Available Ideas Preview */}
       <div className="space-y-1.5 pt-2">
-        <span className="text-[10px] font-black uppercase text-gray-400 tracking-wide block">
+        <span className="text-2xs font-black uppercase text-gray-400 tracking-wide block">
           Ideen im Lostopf ({filteredIdeas.length})
         </span>
         <div className="space-y-1 max-h-[160px] overflow-y-auto pr-1">
@@ -163,7 +163,7 @@ export default function DateRoulette({ ideas, onAddIdea, onScheduleDate }: DateR
               className="glass-panel p-2.5 rounded-xl flex items-center justify-between text-xs font-semibold text-gray-700 border border-white/80"
             >
               <span className="truncate pr-2">{idea.title}</span>
-              <span className="text-[9px] font-bold bg-pink-50 text-pink-600 px-2 py-0.5 rounded-lg shrink-0">
+              <span className="text-2xs font-bold bg-pink-50 text-pink-600 px-2 py-0.5 rounded-lg shrink-0">
                 {idea.category}
               </span>
             </div>

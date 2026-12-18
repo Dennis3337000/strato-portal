@@ -419,7 +419,7 @@ export default function App() {
       )}
 
       {/* Main View Area */}
-      <main className="flex-1 px-3 z-10 overflow-y-auto w-full max-w-full">
+      <main className="flex-1 px-1 sm:px-3 z-10 overflow-y-auto w-full max-w-full">
         {activeTab === 'dashboard' && (
           <div className="mb-3">
             <TodayCard profile={profile} role={role} onOpen={openTogether} />

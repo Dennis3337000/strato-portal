@@ -120,26 +120,26 @@ export default function QuizView({
         <button
           type="button"
           onClick={() => setSubTab('daily')}
-          className={`flex-1 py-1.5 text-[11px] font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
+          className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
             subTab === 'daily'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <MessageCircleQuestion size={13} className="shrink-0" />
+          <MessageCircleQuestion size={15} className="shrink-0" />
           <span className="truncate">Frage des Tages</span>
         </button>
 
         <button
           type="button"
           onClick={() => setSubTab('most_likely')}
-          className={`flex-1 py-1.5 text-[11px] font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
+          className={`flex-1 py-1.5 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1 min-w-0 ${
             subTab === 'most_likely'
               ? 'bg-[var(--color-primary)] text-white shadow-xs'
               : 'text-gray-500 hover:text-gray-800'
           }`}
         >
-          <Users size={13} className="shrink-0" />
+          <Users size={15} className="shrink-0" />
           <span className="truncate">Wer von uns eher...? 🎮</span>
         </button>
       </div>
@@ -164,17 +164,17 @@ export default function QuizView({
               onClick={handleRandom}
               className="bg-purple-100 hover:bg-purple-200 text-purple-700 text-xs font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition-colors"
             >
-              <Dices size={13} /> Zufall
+              <Dices size={15} /> Zufall
             </button>
           </div>
 
           {/* Question Card */}
           <div className="glass-panel p-5 rounded-3xl shadow-xs text-center relative overflow-hidden">
             <div className="flex items-center justify-between mb-2 text-xs text-gray-400 font-bold">
-              <span className="bg-pink-100 text-pink-600 px-2 py-0.5 rounded-full text-[9px] font-black">
+              <span className="bg-pink-100 text-pink-600 px-2 py-0.5 rounded-full text-2xs font-black">
                 {currentQuestion.category}
               </span>
-              <span className="text-[10px]">Frage {currentIdx + 1} von {QUESTION_DECK.length}</span>
+              <span className="text-2xs">Frage {currentIdx + 1} von {QUESTION_DECK.length}</span>
             </div>
 
             <p className="text-sm font-black text-gray-800 leading-snug my-2">
@@ -203,7 +203,7 @@ export default function QuizView({
           {/* Answer Form */}
           {!hasAnswered ? (
             <div className="glass-panel p-4 rounded-3xl shadow-xs space-y-2.5">
-              <span className="text-[10px] font-black uppercase tracking-wide text-gray-400 block">
+              <span className="text-2xs font-black uppercase tracking-wide text-gray-400 block">
                 Deine Antwort ({myPartnerName})
               </span>
               <form onSubmit={handleSubmit} className="space-y-2.5">
@@ -219,13 +219,13 @@ export default function QuizView({
                   type="submit"
                   className="w-full bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] text-white py-2.5 rounded-xl text-xs font-black shadow-xs active:scale-95 flex items-center justify-center gap-1.5 transition-transform"
                 >
-                  <Send size={13} /> Antwort abschicken
+                  <Send size={15} /> Antwort abschicken
                 </button>
               </form>
             </div>
           ) : (
             <div className="glass-panel p-3.5 rounded-2xl shadow-xs border-l-4 border-pink-400 space-y-0.5">
-              <span className="text-[9px] font-bold uppercase text-gray-400 block">Deine Antwort:</span>
+              <span className="text-2xs font-bold uppercase text-gray-400 block">Deine Antwort:</span>
               <p className="text-xs font-bold text-gray-800">{myAnswer.answer}</p>
             </div>
           )}
@@ -233,16 +233,16 @@ export default function QuizView({
           {/* Partner's Answer Section */}
           <div className="glass-panel p-4 rounded-3xl shadow-xs relative overflow-hidden">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wide text-purple-600">
+              <span className="text-2xs font-black uppercase tracking-wide text-purple-600">
                 Antwort von {otherPartnerName}
               </span>
               {hasAnswered && partnerAnswer ? (
                 <span className="bg-emerald-100 text-emerald-600 p-1 rounded-full">
-                  <Unlock size={13} />
+                  <Unlock size={15} />
                 </span>
               ) : (
                 <span className="bg-gray-100 text-gray-500 p-1 rounded-full">
-                  <Lock size={13} />
+                  <Lock size={15} />
                 </span>
               )}
             </div>
@@ -253,7 +253,7 @@ export default function QuizView({
                   <p className="text-xs font-black text-gray-800 italic">
                     "{partnerAnswer.answer}"
                   </p>
-                  <span className="text-[9px] text-gray-400 block mt-1">{partnerAnswer.submitted_at}</span>
+                  <span className="text-2xs text-gray-400 block mt-1">{partnerAnswer.submitted_at}</span>
                 </div>
               ) : (
                 <div className="relative py-2">
@@ -262,7 +262,7 @@ export default function QuizView({
                   </p>
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/40 backdrop-blur-[2px] rounded-xl">
                     <Lock size={18} className="text-purple-500 mb-0.5" />
-                    <span className="text-[10px] font-black text-gray-700">Versteckt bis du antwortest 🔒</span>
+                    <span className="text-2xs font-black text-gray-700">Versteckt bis du antwortest 🔒</span>
                   </div>
                 </div>
               )

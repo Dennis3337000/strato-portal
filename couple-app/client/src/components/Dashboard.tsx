@@ -231,7 +231,7 @@ export default function Dashboard({
           
           {/* Obere Herz-Girlande & Header-Badge */}
           <div className="flex items-center justify-between text-rose-500 font-black mb-1.5 px-2 select-none">
-            <div className="flex items-center gap-1 text-[11px] tracking-widest opacity-85">
+            <div className="flex items-center gap-1 text-xs tracking-widest opacity-85">
               <span>♥</span><span>♥</span><span>♥</span>
               <span className="text-xs">💖</span>
             </div>
@@ -248,7 +248,7 @@ export default function Dashboard({
               )}
             </div>
 
-            <div className="flex items-center gap-1 text-[11px] tracking-widest opacity-85">
+            <div className="flex items-center gap-1 text-xs tracking-widest opacity-85">
               <span className="text-xs">💕</span>
               <span>♥</span><span>♥</span><span>♥</span>
             </div>
@@ -294,7 +294,7 @@ export default function Dashboard({
                   title="Neues Foto hinzufügen"
                 >
                   <Camera size={14} />
-                  <span className="text-[10px] font-extrabold pr-1 hidden sm:inline">Neues Foto</span>
+                  <span className="text-2xs font-extrabold pr-1 hidden sm:inline">Neues Foto</span>
                 </button>
 
                 {/* Navigation Pfeile (Links / Rechts) */}
@@ -397,7 +397,7 @@ export default function Dashboard({
                       className={`transition-all duration-300 ${
                         isActive 
                           ? 'text-pink-500 text-xs scale-125' 
-                          : 'text-pink-200 hover:text-pink-300 text-[10px]'
+                          : 'text-pink-200 hover:text-pink-300 text-2xs'
                       }`}
                       title={`Zu Foto ${idx + 1}`}
                     >
@@ -406,7 +406,7 @@ export default function Dashboard({
                   );
                 })}
                 {photos.length > 10 && (
-                  <span className="text-[9px] text-pink-300 font-bold">
+                  <span className="text-2xs text-pink-300 font-bold">
                     +{photos.length - 10}
                   </span>
                 )}
@@ -415,9 +415,9 @@ export default function Dashboard({
           </div>
 
           {/* Untere Herz-Girlande (Rahmen-Abschluss) */}
-          <div className="flex items-center justify-center gap-1.5 text-[11px] text-rose-400 font-black mt-1.5 select-none tracking-widest opacity-80">
+          <div className="flex items-center justify-center gap-1.5 text-xs text-rose-400 font-black mt-1.5 select-none tracking-widest opacity-80">
             <span>♥</span><span>♥</span><span>♥</span><span>♥</span><span>♥</span>
-            <Heart size={11} className="text-pink-500 inline fill-current animate-pulse" />
+            <Heart size={13} className="text-pink-500 inline fill-current animate-pulse" />
             <span>♥</span><span>♥</span><span>♥</span><span>♥</span><span>♥</span>
           </div>
         </div>
@@ -486,7 +486,7 @@ export default function Dashboard({
               <span className="text-xs font-black uppercase text-pink-600 tracking-wide">
                 Date-Night Roulette
               </span>
-              <span className="bg-pink-100 text-pink-600 text-[9px] font-black px-2 py-0.2 rounded-full">Neu</span>
+              <span className="bg-pink-100 text-pink-600 text-2xs font-black px-2 py-0.2 rounded-full">Neu</span>
             </div>
             <h4 className="font-black text-sm sm:text-base text-gray-800 truncate">
               Was machen wir heute Schönes?
@@ -550,7 +550,7 @@ export default function Dashboard({
                 onClick={handleSaveMood}
                 className="bg-[var(--color-primary)] text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs flex items-center gap-1 shrink-0 active:scale-95"
               >
-                <Send size={11} /> OK
+                <Send size={13} /> OK
               </button>
             </div>
           </div>
@@ -558,22 +558,22 @@ export default function Dashboard({
           <div className="grid grid-cols-2 gap-2">
             {/* My Mood */}
             <div className="bg-white/80 p-3 rounded-xl border border-pink-100 text-center flex flex-col justify-between min-w-0">
-              <span className="text-[10px] font-black text-gray-500 uppercase tracking-wide truncate">
+              <span className="text-2xs font-black text-gray-500 uppercase tracking-wide truncate">
                 Ich ({currentPartnerName})
               </span>
               <div className="text-3xl my-1">{myMood.emoji}</div>
               <p className="text-xs sm:text-sm font-bold text-gray-800 truncate">{myMood.text || 'Kein Status'}</p>
-              <span className="text-[10px] text-gray-400 mt-0.5">{myMood.updated_at}</span>
+              <span className="text-2xs text-gray-400 mt-0.5">{myMood.updated_at}</span>
             </div>
 
             {/* Partner's Mood */}
             <div className="bg-gradient-to-br from-pink-50/70 to-purple-50/70 p-3 rounded-xl border border-purple-100 text-center flex flex-col justify-between min-w-0">
-              <span className="text-[10px] font-black text-purple-600 uppercase tracking-wide truncate">
+              <span className="text-2xs font-black text-purple-600 uppercase tracking-wide truncate">
                 {partnerName}
               </span>
               <div className="text-3xl my-1">{partnerMood.emoji}</div>
               <p className="text-xs sm:text-sm font-bold text-gray-800 truncate">{partnerMood.text || 'Kein Status'}</p>
-              <span className="text-[10px] text-gray-400 mt-0.5">{partnerMood.updated_at}</span>
+              <span className="text-2xs text-gray-400 mt-0.5">{partnerMood.updated_at}</span>
             </div>
           </div>
         )}
@@ -620,7 +620,7 @@ export default function Dashboard({
           <p className="text-sm font-black text-gray-800 truncate">
             {nextEvent ? nextEvent.title : 'Kein Date'}
           </p>
-          <span className="text-[10px] text-gray-400 block truncate">
+          <span className="text-2xs text-gray-400 block truncate">
             {nextEvent ? nextEvent.date : 'Tippen zum Planen'}
           </span>
         </div>
@@ -637,7 +637,7 @@ export default function Dashboard({
           <p className="text-sm font-black text-gray-800 truncate">
             {todaysMeal?.meal_name ? todaysMeal.meal_name : 'Noch nichts'}
           </p>
-          <span className="text-[10px] text-gray-400 block truncate">
+          <span className="text-2xs text-gray-400 block truncate">
             {todaysMeal?.cook ? `${todaysMeal.cook}` : 'Zum Wochenplan'}
           </span>
         </div>
@@ -649,10 +649,10 @@ export default function Dashboard({
         >
           <div className="flex items-center gap-1.5 mb-1 text-emerald-500">
             <CheckSquare size={14} className="shrink-0" />
-            <span className="text-[11px] font-extrabold text-gray-600 truncate">Einkaufsliste</span>
+            <span className="text-xs font-extrabold text-gray-600 truncate">Einkaufsliste</span>
           </div>
           <p className="text-xs font-bold text-gray-800 truncate">Offene Posten</p>
-          <span className="text-[9px] text-gray-400 block truncate">Zur Einkaufsliste</span>
+          <span className="text-2xs text-gray-400 block truncate">Zur Einkaufsliste</span>
         </div>
 
         {/* Coupons shortcut */}
@@ -662,10 +662,10 @@ export default function Dashboard({
         >
           <div className="flex items-center gap-1.5 mb-1 text-amber-500">
             <span className="text-sm shrink-0">🎟️</span>
-            <span className="text-[11px] font-extrabold text-gray-600 truncate">Gutscheine</span>
+            <span className="text-xs font-extrabold text-gray-600 truncate">Gutscheine</span>
           </div>
           <p className="text-xs font-bold text-gray-800 truncate">Liebes-Coupons</p>
-          <span className="text-[9px] text-gray-400 block truncate">Jetzt einlösen →</span>
+          <span className="text-2xs text-gray-400 block truncate">Jetzt einlösen →</span>
         </div>
       </div>
     </div>

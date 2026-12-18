@@ -158,7 +158,7 @@ export default function PhotoWall({
                 className="bg-black/40 backdrop-blur-xs text-white p-1.5 rounded-full hover:bg-black/60 transition-colors"
                 title={isAutoPlaying ? 'Diashow pausieren' : 'Diashow starten'}
               >
-                {isAutoPlaying ? <Pause size={12} /> : <Play size={12} fill="white" />}
+                {isAutoPlaying ? <Pause size={14} /> : <Play size={14} fill="white" />}
               </button>
 
               <button
@@ -167,9 +167,9 @@ export default function PhotoWall({
                   e.stopPropagation();
                   if (activeSlide) onLikePhoto(activeSlide.id);
                 }}
-                className="bg-white/90 backdrop-blur-xs text-pink-600 px-2 py-1 rounded-full text-[10px] font-black shadow-xs flex items-center gap-1 active:scale-90 transition-transform"
+                className="bg-white/90 backdrop-blur-xs text-pink-600 px-2 py-1 rounded-full text-2xs font-black shadow-xs flex items-center gap-1 active:scale-90 transition-transform"
               >
-                <Heart size={11} fill="currentColor" />
+                <Heart size={13} fill="currentColor" />
                 <span>{activeSlide?.likes || 0}</span>
               </button>
             </div>
@@ -224,7 +224,7 @@ export default function PhotoWall({
                 <h3 className="font-black text-xs text-gray-800 truncate">
                   {activeSlide.title || 'Unser Schnappschuss 💕'}
                 </h3>
-                <span className="text-[10px] text-gray-400 font-bold block truncate">
+                <span className="text-2xs text-gray-400 font-bold block truncate">
                   Von {activeSlide.author} • {activeSlide.created_at}
                 </span>
               </div>
@@ -232,10 +232,10 @@ export default function PhotoWall({
               <button
                 type="button"
                 onClick={() => onDeletePhoto(activeSlide.id)}
-                className="text-gray-300 hover:text-rose-500 p-1.5 rounded-lg shrink-0"
+                className="text-gray-300 hover:text-rose-500 p-1.5 rounded-lg shrink-0 tap"
                 title="Foto löschen"
               >
-                <Trash2 size={13} />
+                <Trash2 size={15} />
               </button>
             </div>
           )}
@@ -247,7 +247,7 @@ export default function PhotoWall({
         >
           <Camera size={36} className="mx-auto mb-2 text-pink-300 animate-pulse" />
           <p className="text-xs font-black text-gray-700">Noch keine Fotos hochgeladen</p>
-          <p className="text-[10px] text-gray-400 mt-0.5">Tippe hier, um euer erstes gemeinsames Foto hochzuladen!</p>
+          <p className="text-2xs text-gray-400 mt-0.5">Tippe hier, um euer erstes gemeinsames Foto hochzuladen!</p>
         </div>
       )}
 
@@ -259,9 +259,9 @@ export default function PhotoWall({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="text-pink-600 font-bold text-[11px] hover:underline flex items-center gap-0.5"
+              className="text-pink-600 font-bold text-xs hover:underline flex items-center gap-0.5"
             >
-              <Plus size={12} /> Weiteres Foto
+              <Plus size={14} /> Weiteres Foto
             </button>
           </div>
 
@@ -281,7 +281,7 @@ export default function PhotoWall({
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                 />
                 <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-1">
-                  <span className="text-[9px] text-white font-bold truncate">{photo.title}</span>
+                  <span className="text-2xs text-white font-bold truncate">{photo.title}</span>
                 </div>
               </div>
             ))}
@@ -365,7 +365,7 @@ export default function PhotoWall({
                 <h4 className="font-black text-xs text-gray-800 truncate">
                   {selectedFullscreenPhoto.title || 'Unser Schnappschuss'}
                 </h4>
-                <span className="text-[10px] text-gray-400 font-bold block">
+                <span className="text-2xs text-gray-400 font-bold block">
                   Von {selectedFullscreenPhoto.author} • {selectedFullscreenPhoto.created_at}
                 </span>
               </div>
@@ -375,7 +375,7 @@ export default function PhotoWall({
                 onClick={() => onLikePhoto(selectedFullscreenPhoto.id)}
                 className="bg-pink-50 text-pink-600 px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1 shrink-0"
               >
-                <Heart size={13} fill="currentColor" /> {selectedFullscreenPhoto.likes}
+                <Heart size={15} fill="currentColor" /> {selectedFullscreenPhoto.likes}
               </button>
             </div>
           </div>

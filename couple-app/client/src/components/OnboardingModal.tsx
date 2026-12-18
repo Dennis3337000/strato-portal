@@ -115,7 +115,7 @@ export default function OnboardingModal({
                 </button>
               </div>
 
-              <p className="text-[11px] text-gray-400">
+              <p className="text-xs text-gray-400">
                 (Keine Sorge, ihr könnt die Rolle später jederzeit mit 1 Klick wechseln!)
               </p>
             </div>
@@ -181,7 +181,7 @@ export default function OnboardingModal({
 
               {daysPreview > 0 && (
                 <div className="bg-pink-50/90 p-3.5 rounded-2xl border border-pink-100 text-center mt-3">
-                  <span className="text-[10px] uppercase font-bold text-pink-500 block">Gemeinsame Zeit</span>
+                  <span className="text-2xs uppercase font-bold text-pink-500 block">Gemeinsame Zeit</span>
                   <span className="text-3xl font-black text-pink-600 my-0.5 block">{daysPreview} Tage</span>
                   <p className="text-xs text-gray-600">voller Liebe & schöner Momente ✨</p>
                 </div>

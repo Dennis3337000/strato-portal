@@ -68,7 +68,7 @@ export default function TimeCapsuleLetters({
           <div className="glass-panel p-6 rounded-3xl text-center text-gray-400">
             <Mail size={32} className="mx-auto mb-1 opacity-30" />
             <p className="text-xs font-bold text-gray-600">Noch keine Briefe versiegelt</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">Hinterlasse eine geheime Nachricht für deinen Schatz!</p>
+            <p className="text-2xs text-gray-400 mt-0.5">Hinterlasse eine geheime Nachricht für deinen Schatz!</p>
           </div>
         ) : (
           letters.map(letter => (
@@ -90,14 +90,14 @@ export default function TimeCapsuleLetters({
 
                 <div className="min-w-0">
                   <h3 className="text-xs font-black text-gray-800 truncate">{letter.title}</h3>
-                  <span className="text-[10px] text-gray-400 block truncate mt-0.5">
+                  <span className="text-2xs text-gray-400 block truncate mt-0.5">
                     Von {letter.author} • {letter.is_opened ? 'Geöffnet ✓' : 'Versiegelt 🔒'}
                   </span>
                 </div>
               </div>
 
               <div className="shrink-0 text-right">
-                <span className="text-[10px] font-black text-pink-600 bg-pink-50 px-2 py-1 rounded-lg">
+                <span className="text-2xs font-black text-pink-600 bg-pink-50 px-2 py-1 rounded-lg">
                   {letter.is_opened ? 'Lesen →' : 'Entsiegeln 🔓'}
                 </span>
               </div>
@@ -114,7 +114,7 @@ export default function TimeCapsuleLetters({
               <span className="text-xs font-black text-pink-600 flex items-center gap-1">
                 <Heart size={14} fill="currentColor" /> Liebesbrief von {selectedLetter.author}
               </span>
-              <span className="text-[10px] text-gray-400 font-bold">{selectedLetter.created_at}</span>
+              <span className="text-2xs text-gray-400 font-bold">{selectedLetter.created_at}</span>
             </div>
 
             <h3 className="text-base font-black text-gray-800 pt-1">{selectedLetter.title}</h3>

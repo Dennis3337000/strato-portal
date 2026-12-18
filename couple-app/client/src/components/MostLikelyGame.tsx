@@ -94,13 +94,13 @@ export default function MostLikelyGame({ votes, profile, role, onVote }: MostLik
           onClick={handleRandom}
           className="bg-purple-100 hover:bg-purple-200 text-purple-700 px-2.5 py-1.5 rounded-xl text-xs font-bold shadow-xs flex items-center gap-1 active:scale-95 transition-all"
         >
-          <Dices size={13} /> Zufall
+          <Dices size={15} /> Zufall
         </button>
       </div>
 
       {/* Main Question Card */}
       <div className="glass-panel p-5 rounded-3xl text-center relative overflow-hidden shadow-xs border border-pink-100">
-        <span className="text-[10px] font-black uppercase tracking-wider text-pink-500 bg-pink-50 px-3 py-0.5 rounded-full inline-block mb-3">
+        <span className="text-2xs font-black uppercase tracking-wider text-pink-500 bg-pink-50 px-3 py-0.5 rounded-full inline-block mb-3">
           Frage {currentIdx + 1} von {MOST_LIKELY_QUESTIONS.length}
         </span>
 
@@ -124,7 +124,7 @@ export default function MostLikelyGame({ votes, profile, role, onVote }: MostLik
               {profile.partner_a_name || 'Partner A'}
             </span>
             {myVote === (profile.partner_a_name || 'Partner A') && (
-              <span className="text-[9px] font-bold text-pink-600 mt-0.5">Dein Tipp ✓</span>
+              <span className="text-2xs font-bold text-pink-600 mt-0.5">Dein Tipp ✓</span>
             )}
           </button>
 
@@ -142,7 +142,7 @@ export default function MostLikelyGame({ votes, profile, role, onVote }: MostLik
               {profile.partner_b_name || 'Partner B'}
             </span>
             {myVote === (profile.partner_b_name || 'Partner B') && (
-              <span className="text-[9px] font-bold text-purple-600 mt-0.5">Dein Tipp ✓</span>
+              <span className="text-2xs font-bold text-purple-600 mt-0.5">Dein Tipp ✓</span>
             )}
           </button>
         </div>
@@ -169,7 +169,7 @@ export default function MostLikelyGame({ votes, profile, role, onVote }: MostLik
                 </>
               )}
             </div>
-            <p className="text-[11px] font-medium">
+            <p className="text-xs font-medium">
               {isMatch
                 ? `Ihr beide habt ${myVote} gewählt!`
                 : `Du denkst ${myVote}, aber ${partnerName} denkt ${partnerVote}!`}
