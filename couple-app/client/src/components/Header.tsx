@@ -57,7 +57,7 @@ export default function Header({ profile, role, daysTogether, onOpenSettings, on
             Verbunden mit <span className="text-gray-700 font-extrabold">{otherPartnerName}</span> 💕
           </p>
           <span className="bg-gradient-to-r from-pink-500 to-purple-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-            v3.0
+            v3.1
           </span>
         </div>
       </div>

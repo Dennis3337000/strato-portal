@@ -317,6 +317,11 @@ def init_db():
 
 init_db()
 
+# Erweiterte Funktionen (Ausgaben, Aufgaben, Geschichte, Dankbarkeit, Merkliste, Rueckblick, Export)
+import features
+features.setup(DB_FILE)
+app.include_router(features.router)
+
 # --- Modelle ---
 class Event(BaseModel):
     title: str

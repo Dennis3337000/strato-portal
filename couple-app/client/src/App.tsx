@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { differenceInDays } from 'date-fns';
 import type {
   UserRole,
@@ -27,6 +27,10 @@ import QuizView from './components/QuizView';
 import ListsView from './components/ListsView';
 import SettingsModal from './components/SettingsModal';
 import OnboardingModal from './components/OnboardingModal';
+import TogetherView from './components/together/TogetherView';
+import type { TogetherSection } from './components/together/TogetherView';
+import TodayCard from './components/together/TodayCard';
+import { watchSystemTheme } from './theme';
 
 export default function App() {
   const [role, setRole] = useState<UserRole>(() => {
@@ -37,6 +41,10 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [togetherSection, setTogetherSection] = useState<TogetherSection>('tasks');
+
+  // Dunkelmodus: bei "Automatisch" dem System folgen
+  useEffect(() => watchSystemTheme(), []);
 
   // Core App States
   const [profile, setProfile] = useState<ProfileData>({
@@ -132,9 +140,18 @@ export default function App() {
     loadData();
   }, []);
 
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 2500);
+    // alten Timer verwerfen, sonst blendet er eine neuere Meldung zu frueh aus
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMessage(null), 2500);
+  };
+
+  const openTogether = (section: TogetherSection) => {
+    setTogetherSection(section);
+    setActiveTab('together');
+    window.scrollTo({ top: 0 });
   };
 
   const handleToggleRole = () => {
@@ -404,6 +421,12 @@ export default function App() {
       {/* Main View Area */}
       <main className="flex-1 px-3 z-10 overflow-y-auto w-full max-w-full">
         {activeTab === 'dashboard' && (
+          <div className="mb-3">
+            <TodayCard profile={profile} role={role} onOpen={openTogether} />
+          </div>
+        )}
+
+        {activeTab === 'dashboard' && (
           <Dashboard
             role={role}
             profile={profile}
@@ -451,6 +474,16 @@ export default function App() {
             mostLikelyVotes={mostLikelyVotes}
             onSubmitAnswer={handleSubmitQuizAnswer}
             onVoteMostLikely={handleVoteMostLikely}
+          />
+        )}
+
+        {activeTab === 'together' && (
+          <TogetherView
+            section={togetherSection}
+            onSectionChange={setTogetherSection}
+            profile={profile}
+            role={role}
+            showToast={showToast}
           />
         )}
 

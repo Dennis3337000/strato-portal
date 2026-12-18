@@ -1,4 +1,4 @@
-import { Home, Calendar, Utensils, Gamepad2, Gift } from 'lucide-react';
+import { Home, Calendar, Utensils, Gamepad2, Gift, HeartHandshake } from 'lucide-react';
 
 interface BottomNavProps {
   activeTab: string;
@@ -10,6 +10,7 @@ export default function BottomNav({ activeTab, onSelectTab, shoppingBadgeCount }
   const tabs = [
     { id: 'dashboard', label: 'Home', icon: Home },
     { id: 'calendar', label: 'Dates', icon: Calendar },
+    { id: 'together', label: 'Wir', icon: HeartHandshake },
     { id: 'meals', label: 'Essen', icon: Utensils },
     { id: 'quiz', label: 'Spiele', icon: Gamepad2 },
     { id: 'lists', label: 'Listen', icon: Gift, badge: shoppingBadgeCount }
@@ -31,7 +32,7 @@ export default function BottomNav({ activeTab, onSelectTab, shoppingBadgeCount }
             }`}
           >
             <div className="relative">
-              <Icon size={25} strokeWidth={isActive ? 2.5 : 2} />
+              <Icon size={23} strokeWidth={isActive ? 2.5 : 2} />
               {!!tab.badge && tab.badge > 0 && (
                 <span className="absolute -top-1 -right-2 bg-pink-500 text-white text-[10px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center animate-pulse shadow-xs">
                   {tab.badge}

@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { X, UserCheck, Heart, Check, RefreshCw, Cake, RotateCcw } from 'lucide-react';
+import { X, UserCheck, Heart, Check, RefreshCw, Cake, RotateCcw, Sun, Moon, Monitor, Download } from 'lucide-react';
+import { getThemePref, setThemePref } from '../theme';
+import type { ThemePref } from '../theme';
+import { featuresApi } from '../featuresApi';
 import type { ProfileData, UserRole } from '../types';
 
 interface SettingsModalProps {
@@ -27,6 +30,12 @@ export default function SettingsModal({
   const [partnerABirthday, setPartnerABirthday] = useState(profile.partner_a_birthday || '');
   const [partnerBBirthday, setPartnerBBirthday] = useState(profile.partner_b_birthday || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [themePref, setThemePrefState] = useState<ThemePref>(getThemePref);
+
+  const chooseTheme = (pref: ThemePref) => {
+    setThemePref(pref);
+    setThemePrefState(pref);
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,6 +175,43 @@ export default function SettingsModal({
             )}
           </button>
         </form>
+
+        {/* Design */}
+        <div className="space-y-1.5 pt-2 border-t border-gray-100">
+          <label className="text-[11px] font-bold text-gray-400 block uppercase">Design</label>
+          <div className="grid grid-cols-3 gap-1.5">
+            {([
+              { value: 'auto', label: 'Automatisch', icon: Monitor },
+              { value: 'light', label: 'Hell', icon: Sun },
+              { value: 'dark', label: 'Dunkel', icon: Moon }
+            ] as const).map(opt => {
+              const Icon = opt.icon;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={themePref === opt.value}
+                  onClick={() => chooseTheme(opt.value)}
+                  className={`p-2 rounded-xl border text-[10px] font-bold flex flex-col items-center gap-0.5 transition-all ${
+                    themePref === opt.value ? 'border-pink-500 bg-pink-50 text-pink-700' : 'border-gray-200 text-gray-500 hover:border-gray-300'
+                  }`}
+                >
+                  <Icon size={15} />
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Sicherung */}
+        <a
+          href={featuresApi.exportUrl}
+          download
+          className="w-full py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+        >
+          <Download size={13} /> Sicherung aller Daten herunterladen
+        </a>
 
         {/* Re-start Onboarding Button */}
         <div className="pt-2 border-t border-gray-100 space-y-2">
